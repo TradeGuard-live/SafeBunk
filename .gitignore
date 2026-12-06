@@ -1,0 +1,73 @@
+# ==============================================================================
+# SafeBunk — Flutter & Android .gitignore
+# ==============================================================================
+
+# Miscellaneous & OS
+*.class
+*.log
+*.pyc
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+.atom/
+.build/
+.buildlog/
+.history
+.svn/
+.swiftpm/
+migrate_working_dir/
+
+# IDEs & Editors
+*.iml
+*.ipr
+*.iws
+.idea/
+.vscode/
+
+# Flutter / Dart / Pub
+**/doc/api/
+**/ios/Flutter/.last_build_id
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+/build/
+/coverage/
+.widget_preview/
+
+# Symbolication & Obfuscation
+app.*.symbols
+app.*.map.json
+
+# Android & Gradle Build Artifacts
+/android/app/debug/
+/android/app/profile/
+/android/app/release/
+android/.gradle/
+android/.kotlin/
+android/.cxx/
+android/local.properties
+android/captures/
+android/app/src/main/java/io/flutter/plugins/GeneratedPluginRegistrant.java
+*.apk
+*.aab
+*.ap_
+
+# Secrets, Signing & Firebase Config
+.env
+.env.*
+key.properties
+android/key.properties
+**/*.keystore
+**/*.jks
+android/app/google-services.json
+
+# Local App Data & Exported Backups (prevent committing personal study data)
+*.db
+*.db-journal
+*.db-wal
+*.sqlite
+safebunk_backup*.json
