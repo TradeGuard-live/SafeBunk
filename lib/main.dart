@@ -9,6 +9,7 @@ import 'screens/main_shell.dart';
 import 'services/cloud_sync_service.dart';
 import 'services/notification_service.dart';
 import 'theme/safebunk_theme.dart';
+import 'widgets/cold_start_splash.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -74,7 +75,9 @@ class SafeBunkApp extends StatelessWidget {
             theme: lightTheme,
             darkTheme: darkTheme,
             themeMode: ThemeMode.system,
-            home: const MainShell(),
+            home: const ColdStartSplashGate(
+              child: MainShell(),
+            ),
           );
         },
       ),
