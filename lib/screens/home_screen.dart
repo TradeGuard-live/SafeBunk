@@ -544,16 +544,25 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       );
                     },
-                    onMarkPresent: () => store.quickMarkSubject(
-                      summary.subject.id,
+                    onMarkPresent: () =>
+                        QuickMarkSubjectHelper.markWithFacultyPicker(
+                      context,
+                      store,
+                      summary.subject,
                       AttendanceStatus.present,
                     ),
-                    onMarkAbsent: () => store.quickMarkSubject(
-                      summary.subject.id,
+                    onMarkAbsent: () =>
+                        QuickMarkSubjectHelper.markWithFacultyPicker(
+                      context,
+                      store,
+                      summary.subject,
                       AttendanceStatus.absent,
                     ),
-                    onMarkCancelled: () => store.quickMarkSubject(
-                      summary.subject.id,
+                    onMarkCancelled: () =>
+                        QuickMarkSubjectHelper.markWithFacultyPicker(
+                      context,
+                      store,
+                      summary.subject,
                       AttendanceStatus.cancelled,
                     ),
                     onEdit: () => SubjectFormDialog.show(

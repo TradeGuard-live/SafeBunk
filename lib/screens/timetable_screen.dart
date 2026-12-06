@@ -6,6 +6,7 @@ import '../models/models.dart';
 import '../providers/safebunk_store.dart';
 import '../theme/safebunk_theme.dart';
 import '../utils/time_utils.dart';
+import '../widgets/faculty_crud_dialogs.dart';
 import '../widgets/status_pill.dart';
 
 class TimetableScreen extends StatefulWidget {
@@ -898,6 +899,43 @@ class _TimetableScreenState extends State<TimetableScreen> {
                         }
                       }),
                     ),
+                    if (subjectId != null)
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: TextButton.icon(
+                          onPressed: () async {
+                            final subj = store.subjectMap[subjectId];
+                            if (subj == null) return;
+                            final mapped = await MapFacultySubjectDialog.show(
+                              ctx,
+                              initialSubject: subj,
+                              initialRole: type == TimetableEntryType.lab
+                                  ? LectureType.lab
+                                  : LectureType.theory,
+                            );
+                            if (mapped != null && ctx.mounted) {
+                              setDlg(() {
+                                sfId = mapped.id;
+                                if (roomCtrl.text.isEmpty &&
+                                    mapped.roomNumber.isNotEmpty) {
+                                  roomCtrl.text = mapped.roomNumber;
+                                }
+                              });
+                            }
+                          },
+                          icon: const Icon(Icons.person_add_alt_1_rounded,
+                              size: 16),
+                          label: Text(
+                            sfOptions.isEmpty
+                                ? 'Map ${type.label} Faculty'
+                                : 'Add Another ${type.label} Faculty',
+                          ),
+                          style: TextButton.styleFrom(
+                            visualDensity: VisualDensity.compact,
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                          ),
+                        ),
+                      ),
                   ],
                   const SizedBox(height: 12),
                   Row(

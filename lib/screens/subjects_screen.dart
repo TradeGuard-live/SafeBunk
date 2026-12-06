@@ -196,16 +196,25 @@ class _SubjectsScreenState extends State<SubjectsScreen> {
                         ),
                       );
                     },
-                    onMarkPresent: () => store.quickMarkSubject(
-                      summary.subject.id,
+                    onMarkPresent: () =>
+                        QuickMarkSubjectHelper.markWithFacultyPicker(
+                      context,
+                      store,
+                      summary.subject,
                       AttendanceStatus.present,
                     ),
-                    onMarkAbsent: () => store.quickMarkSubject(
-                      summary.subject.id,
+                    onMarkAbsent: () =>
+                        QuickMarkSubjectHelper.markWithFacultyPicker(
+                      context,
+                      store,
+                      summary.subject,
                       AttendanceStatus.absent,
                     ),
-                    onMarkCancelled: () => store.quickMarkSubject(
-                      summary.subject.id,
+                    onMarkCancelled: () =>
+                        QuickMarkSubjectHelper.markWithFacultyPicker(
+                      context,
+                      store,
+                      summary.subject,
                       AttendanceStatus.cancelled,
                     ),
                     onEdit: () => SubjectFormDialog.show(
@@ -495,6 +504,48 @@ class _SubjectsScreenState extends State<SubjectsScreen> {
   }
 }
 
+class _SubjectFacultySlotDraft {
+  static const String createNewSentinel = '__new__';
+
+  final LectureType role;
+  final String? existingMappingId;
+  String? selectedValue; // null = none, createNewSentinel = new, or faculty.id
+  final TextEditingController nameCtrl;
+  final TextEditingController codeCtrl;
+  final TextEditingController roomCtrl;
+  final TextEditingController labNameCtrl;
+
+  _SubjectFacultySlotDraft({
+    required this.role,
+    this.existingMappingId,
+    this.selectedValue,
+    String initialName = '',
+    String initialCode = '',
+    String initialRoom = '',
+    String initialLabName = '',
+  })  : nameCtrl = TextEditingController(text: initialName),
+        codeCtrl = TextEditingController(text: initialCode),
+        roomCtrl = TextEditingController(text: initialRoom),
+        labNameCtrl = TextEditingController(text: initialLabName);
+
+  factory _SubjectFacultySlotDraft.fromExisting(SubjectFaculty sf) {
+    return _SubjectFacultySlotDraft(
+      role: sf.role,
+      existingMappingId: sf.id,
+      selectedValue: sf.facultyId,
+      initialRoom: sf.roomNumber,
+      initialLabName: sf.labName,
+    );
+  }
+
+  void dispose() {
+    nameCtrl.dispose();
+    codeCtrl.dispose();
+    roomCtrl.dispose();
+    labNameCtrl.dispose();
+  }
+}
+
 class SubjectFormDialog {
   static Future<Subject?> show(
     BuildContext context, {
@@ -513,10 +564,208 @@ class SubjectFormDialog {
         existing?.targetPercentage ?? store.appSettings.defaultTargetPercentage;
     String? validationError;
 
-    return showDialog<Subject>(
+    final existingLinks = existing == null
+        ? <SubjectFaculty>[]
+        : store.subjectFaculties
+            .where((sf) => sf.subjectId == existing.id)
+            .toList();
+    final existingTheory = existingLinks
+        .where((sf) => sf.role == LectureType.theory)
+        .toList();
+    final existingLabs =
+        existingLinks.where((sf) => sf.role == LectureType.lab).toList();
+
+    final slots = <_SubjectFacultySlotDraft>[
+      ...existingTheory.map(_SubjectFacultySlotDraft.fromExisting),
+      for (int i = existingTheory.length; i < 2; i++)
+        _SubjectFacultySlotDraft(role: LectureType.theory),
+      ...existingLabs.map(_SubjectFacultySlotDraft.fromExisting),
+      if (existingLabs.isEmpty) _SubjectFacultySlotDraft(role: LectureType.lab),
+    ];
+
+    String? validateSlots() {
+      final seenExisting = <String>{};
+      for (final slot in slots) {
+        if (slot.selectedValue == _SubjectFacultySlotDraft.createNewSentinel) {
+          if (slot.nameCtrl.text.trim().isEmpty) {
+            return 'Enter faculty name for new ${slot.role == LectureType.lab ? 'Lab' : 'Lecture'} slot or set it to None.';
+          }
+        } else if (slot.selectedValue != null) {
+          final key =
+              '${slot.role.value}:${slot.selectedValue}:${slot.labNameCtrl.text.trim().toLowerCase()}';
+          if (!seenExisting.add(key)) {
+            return 'Same faculty cannot be assigned twice to the same ${slot.role == LectureType.lab ? 'Lab' : 'Lecture'} role.';
+          }
+        }
+      }
+      return null;
+    }
+
+    Future<void> applySlotAssignments(Subject subject) async {
+      for (final slot in slots) {
+        if (slot.selectedValue == null) {
+          if (slot.existingMappingId != null) {
+            await store.removeSubjectFaculty(slot.existingMappingId!);
+          }
+        } else if (slot.selectedValue ==
+            _SubjectFacultySlotDraft.createNewSentinel) {
+          await store.assignFacultyToSubject(
+            existingLinkId: slot.existingMappingId,
+            subjectId: subject.id,
+            newFacultyName: slot.nameCtrl.text,
+            newFacultyCode: slot.codeCtrl.text,
+            role: slot.role,
+            labName: slot.labNameCtrl.text,
+            roomNumber: slot.roomCtrl.text,
+          );
+        } else {
+          await store.saveSubjectFacultyMapping(
+            id: slot.existingMappingId,
+            subjectId: subject.id,
+            facultyId: slot.selectedValue!,
+            role: slot.role,
+            labName: slot.labNameCtrl.text,
+            roomNumber: slot.roomCtrl.text,
+          );
+        }
+      }
+    }
+
+    final result = await showDialog<Subject>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDlg) => AlertDialog(
+        builder: (ctx, setDlg) {
+          final theorySlots = slots
+              .where((s) => s.role == LectureType.theory)
+              .toList();
+          final labSlots =
+              slots.where((s) => s.role == LectureType.lab).toList();
+
+          Widget buildSlotRow(_SubjectFacultySlotDraft slot, String label) {
+            final isCreateNew =
+                slot.selectedValue == _SubjectFacultySlotDraft.createNewSentinel;
+            final dropdownValue = slot.selectedValue != null &&
+                    slot.selectedValue !=
+                        _SubjectFacultySlotDraft.createNewSentinel &&
+                    !store.faculties.any((f) => f.id == slot.selectedValue)
+                ? null
+                : slot.selectedValue;
+
+            return Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: Theme.of(ctx)
+                    .colorScheme
+                    .surfaceContainerHighest
+                    .withValues(alpha: 0.45),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  DropdownButtonFormField<String?>(
+                    initialValue: dropdownValue,
+                    isExpanded: true,
+                    decoration: InputDecoration(
+                      labelText: label,
+                      isDense: true,
+                    ),
+                    items: [
+                      const DropdownMenuItem<String?>(
+                        value: null,
+                        child: Text('None / Skip'),
+                      ),
+                      const DropdownMenuItem<String?>(
+                        value: _SubjectFacultySlotDraft.createNewSentinel,
+                        child: Text('+ Add New Faculty'),
+                      ),
+                      ...store.faculties.map(
+                        (f) => DropdownMenuItem<String?>(
+                          value: f.id,
+                          child: Text(
+                            f.shortCode.isNotEmpty
+                                ? '${f.name} (${f.shortCode})'
+                                : f.name,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ),
+                    ],
+                    onChanged: (v) => setDlg(() => slot.selectedValue = v),
+                  ),
+                  if (isCreateNew) ...[
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          flex: 3,
+                          child: TextField(
+                            controller: slot.nameCtrl,
+                            textCapitalization: TextCapitalization.words,
+                            decoration: const InputDecoration(
+                              labelText: 'Faculty Name *',
+                              hintText: 'e.g., Prof. A. K. Shah',
+                              isDense: true,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          flex: 2,
+                          child: TextField(
+                            controller: slot.codeCtrl,
+                            textCapitalization: TextCapitalization.characters,
+                            decoration: const InputDecoration(
+                              labelText: 'Code',
+                              hintText: 'AKS',
+                              isDense: true,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                  if (slot.selectedValue != null) ...[
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        if (slot.role == LectureType.lab) ...[
+                          Expanded(
+                            child: TextField(
+                              controller: slot.labNameCtrl,
+                              decoration: const InputDecoration(
+                                labelText: 'Lab / Batch',
+                                hintText: 'Batch A',
+                                isDense: true,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                        ],
+                        Expanded(
+                          child: TextField(
+                            controller: slot.roomCtrl,
+                            decoration: InputDecoration(
+                              labelText: slot.role == LectureType.lab
+                                  ? 'Lab Room'
+                                  : 'Classroom',
+                              hintText: slot.role == LectureType.lab
+                                  ? 'LAB-2'
+                                  : 'CR-301',
+                              isDense: true,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            );
+          }
+
+          return AlertDialog(
           title: Text(existing == null ? 'Create Subject' : 'Edit Subject'),
           content: SingleChildScrollView(
             child: Column(
@@ -604,6 +853,60 @@ class SubjectFormDialog {
                     onChanged: (v) =>
                         setDlg(() => customTarget = v.roundToDouble()),
                   ),
+                const Divider(height: 18),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Expanded(
+                      child: Text(
+                        'Faculties (Lecture & Lab)',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ),
+                    TextButton.icon(
+                      onPressed: () => setDlg(() {
+                        slots.add(
+                          _SubjectFacultySlotDraft(role: LectureType.theory),
+                        );
+                      }),
+                      icon: const Icon(Icons.add, size: 16),
+                      label: const Text('Lecture'),
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                      ),
+                    ),
+                    TextButton.icon(
+                      onPressed: () => setDlg(() {
+                        slots.add(
+                          _SubjectFacultySlotDraft(role: LectureType.lab),
+                        );
+                      }),
+                      icon: const Icon(Icons.add, size: 16),
+                      label: const Text('Lab'),
+                      style: TextButton.styleFrom(
+                        visualDensity: VisualDensity.compact,
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                for (int i = 0; i < theorySlots.length; i++)
+                  buildSlotRow(
+                    theorySlots[i],
+                    'Lecture Faculty ${i + 1} (Optional)',
+                  ),
+                for (int i = 0; i < labSlots.length; i++)
+                  buildSlotRow(
+                    labSlots[i],
+                    labSlots.length == 1
+                        ? 'Lab Faculty (Optional)'
+                        : 'Lab Faculty ${i + 1} (Optional)',
+                  ),
                 if (validationError != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 6),
@@ -630,6 +933,11 @@ class SubjectFormDialog {
                     setDlg(() => validationError = 'Subject name is required.');
                     return;
                   }
+                  final slotError = validateSlots();
+                  if (slotError != null) {
+                    setDlg(() => validationError = slotError);
+                    return;
+                  }
                   final saved = await store.saveSubject(
                     name: nameCtrl.text,
                     shortName: shortCtrl.text,
@@ -637,6 +945,7 @@ class SubjectFormDialog {
                     targetPercentage: useCustomTarget ? customTarget : null,
                     description: descCtrl.text,
                   );
+                  await applySlotAssignments(saved);
                   if (!ctx.mounted) return;
                   Navigator.pop(ctx, saved);
                   if (context.mounted) {
@@ -646,12 +955,17 @@ class SubjectFormDialog {
                     );
                   }
                 },
-                child: const Text('Save & Map Faculty'),
+                child: const Text('Save & Map More'),
               ),
             FilledButton(
               onPressed: () async {
                 if (nameCtrl.text.trim().isEmpty) {
                   setDlg(() => validationError = 'Subject name is required.');
+                  return;
+                }
+                final slotError = validateSlots();
+                if (slotError != null) {
+                  setDlg(() => validationError = slotError);
                   return;
                 }
                 final saved = await store.saveSubject(
@@ -662,13 +976,19 @@ class SubjectFormDialog {
                   targetPercentage: useCustomTarget ? customTarget : null,
                   description: descCtrl.text,
                 );
+                await applySlotAssignments(saved);
                 if (ctx.mounted) Navigator.pop(ctx, saved);
               },
               child: Text(existing == null ? 'Create' : 'Save'),
             ),
           ],
-        ),
+        );
+        },
       ),
     );
+    for (final slot in slots) {
+      slot.dispose();
+    }
+    return result;
   }
 }

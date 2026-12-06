@@ -368,15 +368,31 @@ class _DailyAttendanceScreenState extends State<DailyAttendanceScreen> {
                         ),
                         ...sfOptions.map((sf) {
                           final fac = store.facultyMap[sf.facultyId];
+                          final roleLabel = sf.role == LectureType.lab &&
+                                  sf.labName.trim().isNotEmpty
+                              ? sf.labName
+                              : sf.role.label;
                           return DropdownMenuItem<String?>(
                             value: sf.id,
                             child: Text(
-                              '${fac?.name ?? 'Faculty'} (${sf.role.label})',
+                              '${fac?.name ?? 'Faculty'} ($roleLabel)',
                             ),
                           );
                         }),
                       ],
-                      onChanged: (val) => setDlg(() => selectedSfId = val),
+                      onChanged: (val) => setDlg(() {
+                        selectedSfId = val;
+                        if (val != null) {
+                          final picked = store.subjectFacultyMap[val];
+                          if (picked != null) {
+                            selectedType = picked.role;
+                            if (roomCtrl.text.isEmpty &&
+                                picked.roomNumber.isNotEmpty) {
+                              roomCtrl.text = picked.roomNumber;
+                            }
+                          }
+                        }
+                      }),
                     ),
                   const SizedBox(height: 10),
                   DropdownButtonFormField<LectureType>(

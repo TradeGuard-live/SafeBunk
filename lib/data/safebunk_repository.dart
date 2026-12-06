@@ -1012,6 +1012,23 @@ class SafeBunkRepository {
       }
     }
 
+    var lectureType = LectureType.theory;
+    var roomNumber = '';
+    if (subjectFacultyId != null) {
+      final db = await _db;
+      final sfRows = await db.query(
+        'subject_faculties',
+        columns: ['role', 'room_number'],
+        where: 'id = ?',
+        whereArgs: [subjectFacultyId],
+        limit: 1,
+      );
+      if (sfRows.isNotEmpty) {
+        lectureType = LectureType.fromString(sfRows.first['role'] as String?);
+        roomNumber = (sfRows.first['room_number'] as String?) ?? '';
+      }
+    }
+
     final now = DateTime.now();
     final startMin = TimeUtils.minutesFromDateTime(now);
     final endMin = (startMin + 60).clamp(1, 1439);
@@ -1022,7 +1039,8 @@ class SafeBunkRepository {
       date: targetDate,
       startTimeMinutes: startMin,
       endTimeMinutes: endMin,
-      type: LectureType.theory,
+      type: lectureType,
+      roomNumber: roomNumber,
       initialStatus: status,
     );
   }

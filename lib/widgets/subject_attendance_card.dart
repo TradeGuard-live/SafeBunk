@@ -262,7 +262,7 @@ class SubjectAttendanceCard extends StatelessWidget {
                         ...summary.labBreakdowns.map(
                           (lb) => _MiniFacultyPill(
                             label:
-                                'Lab ${lb.faculty?.shortCode ?? ''}: ${lb.stats.conducted == 0 ? '—' : '${lb.stats.percentage.toStringAsFixed(0)}%'}',
+                                '${lb.faculty?.shortCode.isNotEmpty == true ? 'Lab ${lb.faculty!.shortCode}' : (lb.subjectFaculty.labName.isNotEmpty ? lb.subjectFaculty.labName : 'Lab ${lb.displayName}')}: ${lb.stats.conducted == 0 ? '—' : '${lb.stats.percentage.toStringAsFixed(0)}%'}',
                             color: sb.colorForHealth(lb.stats.healthStatus),
                           ),
                         ),

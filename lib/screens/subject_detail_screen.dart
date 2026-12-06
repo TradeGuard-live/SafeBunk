@@ -152,18 +152,36 @@ class SubjectDetailScreen extends StatelessWidget {
 
           // Theory Attendance Section
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Theory Attendance',
-                style: Theme.of(context).textTheme.titleMedium,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Theory Attendance',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    Text(
+                      theoryMode.label,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: sb.mutedTextColor,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-              Text(
-                theoryMode.label,
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w600,
-                  color: sb.mutedTextColor,
+              TextButton.icon(
+                onPressed: () => MapFacultySubjectDialog.show(
+                  context,
+                  initialSubject: subject,
+                  initialRole: LectureType.theory,
+                ),
+                icon: const Icon(Icons.add, size: 17),
+                label: const Text('Add Lecture'),
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
                 ),
               ),
             ],
@@ -229,18 +247,36 @@ class SubjectDetailScreen extends StatelessWidget {
 
           // Lab Attendance Section
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Lab Attendance',
-                style: Theme.of(context).textTheme.titleMedium,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Lab Attendance',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    Text(
+                      labMode.label,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w600,
+                        color: sb.mutedTextColor,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-              Text(
-                labMode.label,
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w600,
-                  color: sb.mutedTextColor,
+              TextButton.icon(
+                onPressed: () => MapFacultySubjectDialog.show(
+                  context,
+                  initialSubject: subject,
+                  initialRole: LectureType.lab,
+                ),
+                icon: const Icon(Icons.add, size: 17),
+                label: const Text('Add Lab'),
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
                 ),
               ),
             ],
