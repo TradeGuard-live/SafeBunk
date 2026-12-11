@@ -65,7 +65,7 @@ void main() {
   });
 
   test(
-      'switching, duplicating, and deleting timetables NEVER deletes historical lectures, attendance, or notes',
+      'switching, duplicating, and deleting timetables NEVER deletes historical lectures or attendance',
       () async {
     final repo = await createInMemoryRepo();
     final semId = (await repo.getSemesters()).first.id;
@@ -107,7 +107,7 @@ void main() {
     );
     await repo.upsertTimetableEntry(entry);
 
-    // Generate lecture on Monday from tt1, mark Present, and attach note
+    // Generate lecture on Monday from tt1 and mark Present
     final lecs = await repo.ensureDailyLecturesFromActiveTimetable(
       semesterId: semId,
       dateKey: '2026-11-02',
@@ -116,19 +116,6 @@ void main() {
     await repo.markAttendance(
       lectureId: lecs.first.id,
       status: AttendanceStatus.present,
-    );
-    await repo.upsertLectureNote(
-      LectureNote(
-        id: repo.newId(),
-        lectureId: lecs.first.id,
-        subjectId: subj.id,
-        title: 'TCP Handshake Notes',
-        blocks: const [
-          NoteBlock(id: '1', type: NoteBlockType.bullet, text: 'SYN -> SYN-ACK -> ACK'),
-        ],
-        createdAt: now,
-        updatedAt: now,
-      ),
     );
 
     // Duplicate and activate tt2, then delete tt1
@@ -139,13 +126,11 @@ void main() {
     final activeTt = await repo.getActiveTimetable(semId);
     expect(activeTt?.id, tt2.id);
 
-    // Historical lecture, attendance, and notes remain intact!
+    // Historical lecture and attendance remain intact!
     final allLectures = await repo.getAllLectures(semId);
     expect(allLectures.length, 1);
     final allAttendance = await repo.getAllAttendanceForSemester(semId);
     expect(allAttendance.single.status, AttendanceStatus.present);
-    final allNotes = await repo.getNotesForSemester(semId);
-    expect(allNotes.single.title, 'TCP Handshake Notes');
 
     await repo.dbHelper.close();
   });
@@ -317,7 +302,7 @@ void main() {
       'created_at': '2026-10-01T08:30:00',
       'updated_at': '2026-10-01T08:30:00',
     });
-    // Simulate upgrade to v2
+    // Simulate upgrade to v3 (adds v2 indexes & drops legacy lecture_notes)
     await db.execute('''
       CREATE UNIQUE INDEX IF NOT EXISTS idx_lectures_unique_tt_entry_date
       ON lectures(date, timetable_entry_id)
@@ -327,9 +312,48 @@ void main() {
       CREATE INDEX IF NOT EXISTS idx_attendance_status
       ON attendance(status, lecture_id)
     ''');
+    await db.execute('DROP TABLE IF EXISTS lecture_notes');
     final rows = await db.query('lectures');
     expect(rows.single['id'], 'lec-1');
     await db.close();
+  });
+
+  test('restoring legacy JSON backup containing lecture_notes ignores notes safely',
+      () async {
+    final repo = await createInMemoryRepo();
+    final semId = (await repo.getSemesters()).first.id;
+    final now = DateTime.now();
+
+    final subj = Subject(
+      id: repo.newId(),
+      semesterId: semId,
+      name: 'Linear Algebra',
+      shortName: 'LA',
+      colorValue: 0xFF0E9F6E,
+      createdAt: now,
+      updatedAt: now,
+    );
+    await repo.upsertSubject(subj);
+
+    final backup = await repo.exportBackupJson();
+    final tables = Map<String, dynamic>.from(backup['tables'] as Map);
+    tables['lecture_notes'] = [
+      {
+        'id': 'legacy-note-1',
+        'lecture_id': 'lec-missing',
+        'subject_id': subj.id,
+        'title': 'Old Note',
+      },
+    ];
+    final legacyBackup = Map<String, dynamic>.from(backup)..['tables'] = tables;
+
+    final repo2 = await createInMemoryRepo();
+    await repo2.restoreFromBackupJson(legacyBackup);
+    final restoredSubjects = await repo2.getSubjects(semId);
+    expect(restoredSubjects.single.name, 'Linear Algebra');
+
+    await repo.dbHelper.close();
+    await repo2.dbHelper.close();
   });
 
   test('supports full Faculty CRUD and Subject-Faculty mapping while preserving history',

@@ -226,18 +226,18 @@ class SafeBunkThemes {
       case SafeBunkThemeId.systemDefault:
         return _createTheme(
           brightness: Brightness.light,
-          primary: const Color(0xFF0FA978),
+          primary: const Color(0xFF0E9F6E),
           onPrimary: Colors.white,
           secondary: const Color(0xFF059669),
-          scaffoldBg: const Color(0xFFF2FAF6),
+          scaffoldBg: const Color(0xFFF6FBF8),
           surface: Colors.white,
-          surfaceVariant: const Color(0xFFE5F5EE),
-          textColor: const Color(0xFF0F2922),
-          mutedText: const Color(0xFF567369),
-          borderColor: const Color(0xFFD1EAE0),
-          heroStart: const Color(0xFF0FA978),
+          surfaceVariant: const Color(0xFFEAF6F0),
+          textColor: const Color(0xFF102A22),
+          mutedText: const Color(0xFF5A756B),
+          borderColor: const Color(0xFFDCEBE3),
+          heroStart: const Color(0xFF0E9F6E),
           heroEnd: const Color(0xFF047857),
-          accentSoft: const Color(0xFFDDF7EC),
+          accentSoft: const Color(0xFFE4F7EF),
         );
 
       case SafeBunkThemeId.peachyCozy:
@@ -352,9 +352,9 @@ class SafeBunkThemes {
       safeColor: isDark ? const Color(0xFF34D399) : const Color(0xFF059669),
       safeBgColor: isDark ? const Color(0xFF0D3326) : const Color(0xFFD1FAE5),
       approachingColor:
-          isDark ? const Color(0xFFFBBF24) : const Color(0xFFD97706),
+          isDark ? const Color(0xFFFACC15) : const Color(0xFFCA8A04),
       approachingBgColor:
-          isDark ? const Color(0xFF3B2B09) : const Color(0xFFFEF3C7),
+          isDark ? const Color(0xFF3B2E08) : const Color(0xFFFEF9C3),
       belowColor: isDark ? const Color(0xFFF87171) : const Color(0xFFDC2626),
       belowBgColor: isDark ? const Color(0xFF3F1519) : const Color(0xFFFEE2E2),
       neutralColor: isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB),
@@ -391,7 +391,7 @@ class SafeBunkThemes {
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(16),
           side: BorderSide(color: borderColor, width: 1),
         ),
       ),
@@ -399,7 +399,7 @@ class SafeBunkThemes {
         backgroundColor: surface,
         indicatorColor: accentSoft,
         elevation: 0,
-        height: 70,
+        height: 66,
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           final selected = states.contains(WidgetState.selected);
           return TextStyle(

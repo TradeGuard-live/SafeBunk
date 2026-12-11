@@ -3,7 +3,7 @@ import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
 class DatabaseHelper {
-  static const int currentSchemaVersion = 2;
+  static const int currentSchemaVersion = 3;
   static const String defaultDbName = 'safebunk.db';
 
   final DatabaseFactory? _customFactory;
@@ -46,11 +46,17 @@ class DatabaseHelper {
     if (version >= 2) {
       await _applyV2Migration(db);
     }
+    if (version >= 3) {
+      await _applyV3Migration(db);
+    }
   }
 
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
     if (oldVersion < 2 && newVersion >= 2) {
       await _applyV2Migration(db);
+    }
+    if (oldVersion < 3 && newVersion >= 3) {
+      await _applyV3Migration(db);
     }
   }
 
@@ -288,6 +294,13 @@ class DatabaseHelper {
       CREATE INDEX IF NOT EXISTS idx_attendance_status
       ON attendance(status, lecture_id)
     ''');
+  }
+
+  Future<void> _applyV3Migration(Database db) async {
+    // V3 safely removes the deprecated lecture_notes module while keeping
+    // subjects, faculties, timetables, lectures, and attendance records intact.
+    await db.execute('DROP INDEX IF EXISTS idx_notes_subject');
+    await db.execute('DROP TABLE IF EXISTS lecture_notes');
   }
 
   Future<void> close() async {

@@ -9,14 +9,12 @@ import '../widgets/faculty_crud_dialogs.dart';
 import '../widgets/lecture_schedule_tile.dart';
 import '../widgets/status_pill.dart';
 import '../widgets/subject_attendance_card.dart';
-import '../widgets/what_if_simulator_sheet.dart';
 import 'attendance_calendar_screen.dart';
 import 'daily_attendance_screen.dart';
 import 'lecture_detail_screen.dart';
 import 'settings_screen.dart';
 import 'subject_detail_screen.dart';
 import 'subjects_screen.dart';
-import 'theme_settings_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -36,56 +34,49 @@ class _HomeScreenState extends State<HomeScreen> {
     final cs = context.colors;
 
     final overall = store.overallStats;
-    final streaks = store.streaks;
     final todayKey = TimeUtils.formatDateKey(DateTime.now());
     final todayLectures = store.lecturesForDate(todayKey);
     final nowMins = TimeUtils.minutesFromDateTime(DateTime.now());
     final summaries = store.subjectSummaries;
 
+    final attentionSubjects = summaries
+        .where((s) =>
+            s.overallStats.conducted > 0 &&
+            (!s.overallStats.isEligible ||
+                s.overallStats.healthStatus ==
+                    AttendanceHealthStatus.approaching))
+        .toList()
+      ..sort((a, b) =>
+          a.overallStats.percentage.compareTo(b.overallStats.percentage));
+
+    final overallColor = overall.conducted == 0
+        ? cs.primary
+        : sb.colorForHealth(overall.healthStatus);
+
     return Scaffold(
       appBar: AppBar(
         titleSpacing: 16,
-        title: Row(
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [sb.heroGradientStart, sb.heroGradientEnd],
-                ),
-                borderRadius: BorderRadius.circular(11),
-              ),
-              child: const Icon(
-                Icons.school_rounded,
-                color: Colors.white,
-                size: 19,
-              ),
+            const Text(
+              'SafeBunk',
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
             ),
-            const SizedBox(width: 10),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'SafeBunk',
-                  style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900),
-                ),
-                Text(
-                  store.activeSemester?.name ?? 'Semester',
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
-                    color: sb.mutedTextColor,
-                  ),
-                ),
-              ],
+            Text(
+              TimeUtils.formatDisplayDate(todayKey),
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w500,
+                color: sb.mutedTextColor,
+              ),
             ),
           ],
         ),
         actions: [
           IconButton(
             tooltip: 'Attendance Calendar',
-            icon: const Icon(Icons.calendar_month_rounded),
+            icon: const Icon(Icons.calendar_month_outlined),
             onPressed: () {
               Navigator.push(
                 context,
@@ -96,20 +87,8 @@ class _HomeScreenState extends State<HomeScreen> {
             },
           ),
           IconButton(
-            tooltip: 'Themes & Aesthetics',
-            icon: const Icon(Icons.palette_outlined),
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => const ThemeSettingsScreen(),
-                ),
-              );
-            },
-          ),
-          IconButton(
             tooltip: 'Settings',
-            icon: const Icon(Icons.tune_rounded),
+            icon: const Icon(Icons.settings_outlined),
             onPressed: () {
               Navigator.push(
                 context,
@@ -126,186 +105,119 @@ class _HomeScreenState extends State<HomeScreen> {
           await store.refresh();
         },
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
           children: [
-            // Hero Attendance Overview Card
-            Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [sb.heroGradientStart, sb.heroGradientEnd],
-                ),
-                borderRadius: BorderRadius.circular(24),
-                boxShadow: [
-                  BoxShadow(
-                    color: sb.heroGradientStart.withValues(alpha: 0.25),
-                    blurRadius: 18,
-                    offset: const Offset(0, 8),
-                  ),
-                ],
-              ),
-              child: Column(
-                children: [
-                  Row(
-                    children: [
-                      AttendanceRingGauge(
-                        percentage: overall.percentage,
-                        size: 94,
-                        strokeWidth: 9,
-                        subtitle:
-                            'Target ${overall.targetPercentage.toStringAsFixed(0)}%',
-                      ),
-                      const SizedBox(width: 18),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 4,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors.white.withValues(alpha: 0.2),
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                              child: Text(
-                                overall.conducted == 0
-                                    ? 'READY TO START'
-                                    : overall.isEligible
-                                        ? 'ELIGIBLE • ON TRACK'
-                                        : 'ATTENTION NEEDED',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 0.4,
+            // Overall Attendance Summary & Target Progress
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                store.activeSemester?.name ?? 'Overall Attendance',
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: sb.mutedTextColor,
                                 ),
                               ),
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              '${overall.attended} / ${overall.conducted} Lectures',
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 19,
-                                fontWeight: FontWeight.w800,
+                              const SizedBox(height: 4),
+                              Text(
+                                overall.conducted == 0
+                                    ? '—%'
+                                    : '${overall.percentage.toStringAsFixed(1)}%',
+                                style: TextStyle(
+                                  fontSize: 32,
+                                  fontWeight: FontWeight.w800,
+                                  color: overallColor,
+                                  letterSpacing: -0.8,
+                                ),
                               ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              overall.summaryMessage,
-                              style: TextStyle(
-                                color: Colors.white.withValues(alpha: 0.92),
-                                fontSize: 12.8,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 16),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 10,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceAround,
-                      children: [
-                        _HeroStat(
-                          label: 'Attended',
-                          value: '${overall.attended}',
-                        ),
-                        _HeroStat(
-                          label: 'Missed',
-                          value: '${overall.missed}',
-                        ),
-                        _HeroStat(
-                          label: 'Cancelled',
-                          value: '${overall.cancelled}',
-                        ),
-                        _HeroStat(
-                          label: 'Streak',
-                          value: '${streaks.currentStreak}',
+                        StatusBadge(
+                          label: overall.conducted == 0
+                              ? 'No classes yet'
+                              : overall.isEligible
+                                  ? 'On Track'
+                                  : 'Below Target',
+                          color: overall.conducted == 0
+                              ? sb.neutralColor
+                              : overallColor,
+                          backgroundColor: overall.conducted == 0
+                              ? sb.neutralBgColor
+                              : sb.bgForHealth(overall.healthStatus),
                         ),
                       ],
                     ),
-                  ),
-                ],
+                    const SizedBox(height: 12),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(999),
+                      child: LinearProgressIndicator(
+                        value: overall.conducted == 0
+                            ? 0
+                            : (overall.percentage / 100.0).clamp(0.0, 1.0),
+                        minHeight: 7,
+                        backgroundColor: cs.surfaceContainerHighest,
+                        valueColor: AlwaysStoppedAnimation<Color>(overallColor),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Text(
+                          '${overall.attended} / ${overall.conducted} attended • Target ${overall.targetPercentage.toStringAsFixed(0)}%',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: sb.mutedTextColor,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      overall.summaryMessage,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: overall.conducted == 0
+                            ? sb.mutedTextColor
+                            : overallColor,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        onPressed: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const DailyAttendanceScreen(),
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.fact_check_outlined, size: 19),
+                        label: const Text('MARK ATTENDANCE'),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
 
-            const SizedBox(height: 14),
+            const SizedBox(height: 20),
 
-            // Prominent MARK ATTENDANCE CTA + Quick Actions
-            Row(
-              children: [
-                Expanded(
-                  flex: 3,
-                  child: FilledButton.icon(
-                    onPressed: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const DailyAttendanceScreen(),
-                        ),
-                      );
-                    },
-                    style: FilledButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 15),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                    ),
-                    icon: const Icon(Icons.fact_check_rounded),
-                    label: const Text(
-                      'MARK ATTENDANCE',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.3,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  flex: 2,
-                  child: OutlinedButton.icon(
-                    onPressed: () {
-                      WhatIfSimulatorSheet.show(
-                        context,
-                        title: 'Overall Semester Projection',
-                        baseline: overall,
-                      );
-                    },
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 15),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                    ),
-                    icon: const Icon(Icons.calculate_outlined, size: 19),
-                    label: const Text(
-                      'What-If',
-                      style: TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-
-            const SizedBox(height: 22),
-
-            // Today's Schedule Section
+            // Today's Upcoming & Scheduled Lectures
             Row(
               children: [
                 Expanded(
@@ -313,116 +225,104 @@ class _HomeScreenState extends State<HomeScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Today’s Schedule',
+                        'Today’s Classes',
                         style: Theme.of(context).textTheme.titleLarge,
                       ),
-                      Text(
-                        '${TimeUtils.formatDisplayDate(todayKey)}'
-                        '${store.activeTimetable != null ? ' • ${store.activeTimetable!.name}' : ''}',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          color: sb.mutedTextColor,
+                      if (store.activeTimetable != null)
+                        Text(
+                          store.activeTimetable!.name,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: sb.mutedTextColor,
+                          ),
                         ),
-                      ),
                     ],
                   ),
                 ),
                 if (todayLectures.isNotEmpty)
-                  TextButton.icon(
+                  TextButton(
                     onPressed: () {
                       setState(() {
                         _bulkMode = !_bulkMode;
                         _selectedLectureIds.clear();
                       });
                     },
-                    icon: Icon(
-                      _bulkMode ? Icons.close_rounded : Icons.checklist_rounded,
-                      size: 18,
-                    ),
-                    label: Text(_bulkMode ? 'Cancel' : 'Bulk'),
+                    child: Text(_bulkMode ? 'Done' : 'Bulk Mark'),
                   ),
               ],
             ),
 
             if (_bulkMode && todayLectures.isNotEmpty) ...[
               const SizedBox(height: 8),
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: sb.accentSoftColor,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    TextButton(
-                      onPressed: () {
-                        setState(() {
-                          if (_selectedLectureIds.length ==
-                              todayLectures.length) {
-                            _selectedLectureIds.clear();
-                          } else {
-                            _selectedLectureIds.addAll(
-                              todayLectures.map((e) => e.lecture.id),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  TextButton(
+                    onPressed: () {
+                      setState(() {
+                        if (_selectedLectureIds.length == todayLectures.length) {
+                          _selectedLectureIds.clear();
+                        } else {
+                          _selectedLectureIds.addAll(
+                            todayLectures.map((e) => e.lecture.id),
+                          );
+                        }
+                      });
+                    },
+                    child: Text(
+                      _selectedLectureIds.length == todayLectures.length
+                          ? 'Deselect All'
+                          : 'Select All',
+                    ),
+                  ),
+                  FilledButton.tonal(
+                    onPressed: _selectedLectureIds.isEmpty
+                        ? null
+                        : () async {
+                            await store.markBulkAttendance(
+                              _selectedLectureIds.toList(),
+                              AttendanceStatus.present,
                             );
-                          }
-                        });
-                      },
-                      child: Text(
-                        _selectedLectureIds.length == todayLectures.length
-                            ? 'Deselect All'
-                            : 'Select All',
-                      ),
-                    ),
-                    FilledButton.tonal(
-                      onPressed: _selectedLectureIds.isEmpty
-                          ? null
-                          : () async {
-                              await store.markBulkAttendance(
-                                _selectedLectureIds.toList(),
-                                AttendanceStatus.present,
-                              );
-                              setState(() {
-                                _bulkMode = false;
-                                _selectedLectureIds.clear();
-                              });
-                            },
-                      child: const Text('All Present'),
-                    ),
-                    FilledButton.tonal(
-                      onPressed: _selectedLectureIds.isEmpty
-                          ? null
-                          : () async {
-                              await store.markBulkAttendance(
-                                _selectedLectureIds.toList(),
-                                AttendanceStatus.absent,
-                              );
-                              setState(() {
-                                _bulkMode = false;
-                                _selectedLectureIds.clear();
-                              });
-                            },
-                      child: const Text('All Absent'),
-                    ),
-                    FilledButton.tonal(
-                      onPressed: _selectedLectureIds.isEmpty
-                          ? null
-                          : () async {
-                              await store.markBulkAttendance(
-                                _selectedLectureIds.toList(),
-                                AttendanceStatus.cancelled,
-                              );
-                              setState(() {
-                                _bulkMode = false;
-                                _selectedLectureIds.clear();
-                              });
-                            },
-                      child: const Text('All Cancelled'),
-                    ),
-                  ],
-                ),
+                            setState(() {
+                              _bulkMode = false;
+                              _selectedLectureIds.clear();
+                            });
+                          },
+                    child: const Text('Present'),
+                  ),
+                  FilledButton.tonal(
+                    onPressed: _selectedLectureIds.isEmpty
+                        ? null
+                        : () async {
+                            await store.markBulkAttendance(
+                              _selectedLectureIds.toList(),
+                              AttendanceStatus.absent,
+                            );
+                            setState(() {
+                              _bulkMode = false;
+                              _selectedLectureIds.clear();
+                            });
+                          },
+                    child: const Text('Absent'),
+                  ),
+                  FilledButton.tonal(
+                    onPressed: _selectedLectureIds.isEmpty
+                        ? null
+                        : () async {
+                            await store.markBulkAttendance(
+                              _selectedLectureIds.toList(),
+                              AttendanceStatus.cancelled,
+                            );
+                            setState(() {
+                              _bulkMode = false;
+                              _selectedLectureIds.clear();
+                            });
+                          },
+                    child: const Text('Cancelled'),
+                  ),
+                ],
               ),
             ],
 
@@ -433,10 +333,10 @@ class _HomeScreenState extends State<HomeScreen> {
                 icon: Icons.event_available_rounded,
                 title: store.subjects.isEmpty
                     ? 'Welcome to SafeBunk'
-                    : 'No lectures scheduled today',
+                    : 'No classes scheduled today',
                 subtitle: store.subjects.isEmpty
-                    ? 'Add your subjects and create a timetable, or load a sample semester to explore all features immediately.'
-                    : 'Either today is a holiday in your active timetable, or you can log an extra lecture manually.',
+                    ? 'Add your subjects and timetable, or load a sample semester to explore.'
+                    : 'Enjoy your day off or log an extra lecture manually.',
                 actionLabel: store.subjects.isEmpty
                     ? 'Add First Subject'
                     : 'Log Extra Class',
@@ -496,142 +396,80 @@ class _HomeScreenState extends State<HomeScreen> {
                 );
               }),
 
-            const SizedBox(height: 18),
-
-            // Subjects Quick Dashboard
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  'Subjects Overview',
-                  style: Theme.of(context).textTheme.titleLarge,
-                ),
-                TextButton(
-                  onPressed: () => store.setNavIndex(1),
-                  child: const Text('See All'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            if (summaries.isEmpty)
-              Card(
-                child: ListTile(
-                  leading: CircleAvatar(
-                    backgroundColor: sb.accentSoftColor,
-                    child: Icon(Icons.menu_book_rounded, color: cs.primary),
+            if (summaries.isNotEmpty) ...[
+              const SizedBox(height: 18),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Needs Attention',
+                    style: Theme.of(context).textTheme.titleLarge,
                   ),
-                  title: const Text('No subjects added yet'),
-                  subtitle: const Text(
-                    'Tap to add subjects, faculties, and labs',
+                  TextButton(
+                    onPressed: () => store.setNavIndex(1),
+                    child: const Text('All Subjects'),
                   ),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () => SubjectFormDialog.show(context),
-                ),
-              )
-            else
-              ...summaries.map(
-                (summary) => Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: SubjectAttendanceCard(
-                    summary: summary,
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => SubjectDetailScreen(
-                            subjectId: summary.subject.id,
-                          ),
-                        ),
-                      );
-                    },
-                    onMarkPresent: () =>
-                        QuickMarkSubjectHelper.markWithFacultyPicker(
-                      context,
-                      store,
-                      summary.subject,
-                      AttendanceStatus.present,
+                ],
+              ),
+              const SizedBox(height: 8),
+              if (attentionSubjects.isEmpty)
+                Card(
+                  child: ListTile(
+                    leading: Icon(
+                      Icons.check_circle_outline_rounded,
+                      color: sb.safeColor,
                     ),
-                    onMarkAbsent: () =>
-                        QuickMarkSubjectHelper.markWithFacultyPicker(
-                      context,
-                      store,
-                      summary.subject,
-                      AttendanceStatus.absent,
+                    title: const Text(
+                      'All subjects are on track',
+                      style: TextStyle(fontWeight: FontWeight.w600),
                     ),
-                    onMarkCancelled: () =>
-                        QuickMarkSubjectHelper.markWithFacultyPicker(
-                      context,
-                      store,
-                      summary.subject,
-                      AttendanceStatus.cancelled,
+                    subtitle: Text(
+                      'Every subject meets or has no missed classes below your target.',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: sb.mutedTextColor,
+                      ),
                     ),
-                    onEdit: () => SubjectFormDialog.show(
-                      context,
-                      existing: summary.subject,
-                    ),
-                    onMapFaculty: () => MapFacultySubjectDialog.show(
-                      context,
-                      initialSubject: summary.subject,
-                    ),
-                    onSimulate: () => WhatIfSimulatorSheet.show(
-                      context,
-                      title: summary.subject.name,
-                      baseline: summary.overallStats,
-                    ),
-                    onArchiveOrDelete: () async {
-                      final hardDeleted = await store.deleteOrArchiveSubject(
-                        summary.subject.id,
-                      );
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              hardDeleted
-                                  ? '${summary.subject.name} deleted.'
-                                  : '${summary.subject.name} archived to preserve attendance & notes history.',
+                    onTap: () => store.setNavIndex(1),
+                  ),
+                )
+              else
+                ...attentionSubjects.map(
+                  (summary) => Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: SubjectAttendanceCard(
+                      summary: summary,
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => SubjectDetailScreen(
+                              subjectId: summary.subject.id,
                             ),
                           ),
                         );
-                      }
-                    },
+                      },
+                      onMarkPresent: () =>
+                          QuickMarkSubjectHelper.markWithFacultyPicker(
+                        context,
+                        store,
+                        summary.subject,
+                        AttendanceStatus.present,
+                      ),
+                      onMarkAbsent: () =>
+                          QuickMarkSubjectHelper.markWithFacultyPicker(
+                        context,
+                        store,
+                        summary.subject,
+                        AttendanceStatus.absent,
+                      ),
+                    ),
                   ),
                 ),
-              ),
+            ],
           ],
         ),
       ),
-    );
-  }
-}
-
-class _HeroStat extends StatelessWidget {
-  final String label;
-  final String value;
-
-  const _HeroStat({required this.label, required this.value});
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Text(
-          value,
-          style: const TextStyle(
-            color: Colors.white,
-            fontSize: 16,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          label,
-          style: TextStyle(
-            color: Colors.white.withValues(alpha: 0.8),
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ],
     );
   }
 }

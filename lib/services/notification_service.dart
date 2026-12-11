@@ -169,7 +169,7 @@ class NotificationService {
               category: category,
               title: 'Fresh Day, Fresh Focus',
               body:
-                  'Your schedule is lined up for today. Show up, take crisp notes, and win the day!',
+                  'Your schedule is lined up for today. Show up, stay consistent, and win the day!',
             ),
         };
 
@@ -316,34 +316,6 @@ class NotificationService {
               body: pendingCount > 0
                   ? 'Wrap up your $pendingCount remaining class log${pendingCount == 1 ? '' : 's'} and celebrate the win!'
                   : '100% of today’s schedule logged. Momentum builds mastery!',
-            ),
-        };
-
-      case NotificationCategory.missingNotes:
-        return switch (personality) {
-          NotificationPersonality.sarcastic => NotificationMessagePayload(
-              category: category,
-              title: 'Empty Notebook Alert: $subjectName',
-              body:
-                  'You attended $subjectName but wrote zero notes. Telepathic exam prep?',
-            ),
-          NotificationPersonality.friendly => NotificationMessagePayload(
-              category: category,
-              title: 'Add notes for $subjectName?',
-              body:
-                  'Capture key takeaways from today’s $subjectName class while it’s fresh!',
-            ),
-          NotificationPersonality.strict => NotificationMessagePayload(
-              category: category,
-              title: 'Missing Lecture Documentation',
-              body:
-                  'No notes recorded for $subjectName. Document lecture topics promptly.',
-            ),
-          NotificationPersonality.motivational => NotificationMessagePayload(
-              category: category,
-              title: 'Lock In Your Learning: $subjectName',
-              body:
-                  'Two minutes of bullet notes for $subjectName today saves hours before finals!',
             ),
         };
 

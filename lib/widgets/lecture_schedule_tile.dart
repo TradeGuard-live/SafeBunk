@@ -109,54 +109,12 @@ class LectureScheduleTile extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 2),
-                        Row(
-                          children: [
-                            Icon(
-                              Icons.person_outline_rounded,
-                              size: 13.5,
-                              color: sb.mutedTextColor,
-                            ),
-                            const SizedBox(width: 4),
-                            Expanded(
-                              child: Text(
-                                '${item.displayFacultyName} • Lecture #${lec.lectureNumber}',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: sb.mutedTextColor,
-                                ),
-                              ),
-                            ),
-                            if (item.noteCount > 0)
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 7,
-                                  vertical: 2,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: sb.accentSoftColor,
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      Icons.description_outlined,
-                                      size: 12,
-                                      color: cs.primary,
-                                    ),
-                                    const SizedBox(width: 3),
-                                    Text(
-                                      '${item.noteCount}',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.w700,
-                                        color: cs.primary,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                          ],
+                        Text(
+                          '${item.displayFacultyName} • Lecture #${lec.lectureNumber}',
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: sb.mutedTextColor,
+                          ),
                         ),
                       ],
                     ),
@@ -256,8 +214,7 @@ class _QuickStatusBtn extends StatelessWidget {
       child: InkWell(
         borderRadius: BorderRadius.circular(10),
         onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
+        child: Container(
           width: 36,
           height: 32,
           decoration: BoxDecoration(

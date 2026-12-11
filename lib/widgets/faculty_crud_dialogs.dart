@@ -630,8 +630,8 @@ class QuickMarkSubjectHelper {
                 ),
               ],
             ),
-            ),
           ),
+        ),
         );
       },
     );

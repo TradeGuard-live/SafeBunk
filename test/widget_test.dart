@@ -31,7 +31,7 @@ void main() {
     return (tp, store);
   }
 
-  testWidgets('navigates across all 5 primary tabs and loads sample semester',
+  testWidgets('navigates across all 4 primary tabs and loads sample semester',
       (tester) async {
     final (tp, store) =
         await tester.runAsync(createTestHarness) as (ThemeProvider, SafeBunkStore);
@@ -41,6 +41,7 @@ void main() {
 
     expect(find.text('SafeBunk'), findsOneWidget);
     expect(find.text('MARK ATTENDANCE'), findsOneWidget);
+    expect(find.text('Notes'), findsNothing);
 
     await tester.runAsync(() => store.seedDemoSemesterData());
     await tester.pumpAndSettle();
@@ -55,11 +56,6 @@ void main() {
     await tester.tap(find.text('Timetable'));
     await tester.pumpAndSettle();
     expect(find.text('Timetables'), findsOneWidget);
-
-    // Navigate to Notes tab
-    await tester.tap(find.text('Notes'));
-    await tester.pumpAndSettle();
-    expect(find.text('Lecture Notes'), findsOneWidget);
 
     // Navigate to Insights tab
     await tester.tap(find.text('Insights'));
@@ -77,8 +73,13 @@ void main() {
     await tester.pumpWidget(SafeBunkApp(themeProvider: tp, store: store));
     await tester.pumpAndSettle();
 
-    // Open Theme Settings via AppBar palette icon
-    await tester.tap(find.byTooltip('Themes & Aesthetics'));
+    // Open Theme Settings via Settings -> Theme & Aesthetics
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Theme & Aesthetics'), 150);
+    await tester.ensureVisible(find.text('Theme & Aesthetics'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Theme & Aesthetics'));
     await tester.pumpAndSettle();
 
     expect(find.text('Mint Fresh'), findsWidgets);

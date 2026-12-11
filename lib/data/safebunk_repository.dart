@@ -14,7 +14,6 @@ class LectureWithDetails {
   final Subject? subject;
   final SubjectFaculty? subjectFaculty;
   final Faculty? faculty;
-  final int noteCount;
 
   const LectureWithDetails({
     required this.lecture,
@@ -22,7 +21,6 @@ class LectureWithDetails {
     this.subject,
     this.subjectFaculty,
     this.faculty,
-    this.noteCount = 0,
   });
 
   AttendanceStatus get status => attendance?.status ?? AttendanceStatus.pending;
@@ -1046,51 +1044,6 @@ class SafeBunkRepository {
   }
 
   // ---------------------------------------------------------------------------
-  // Lecture Notes
-  // ---------------------------------------------------------------------------
-
-  Future<List<LectureNote>> getNotesForSemester(String semesterId) async {
-    final db = await _db;
-    final rows = await db.rawQuery('''
-      SELECT n.* FROM lecture_notes n
-      INNER JOIN lectures l ON n.lecture_id = l.id
-      WHERE l.semester_id = ?
-      ORDER BY n.updated_at DESC
-    ''', [semesterId]);
-    return rows.map(LectureNote.fromMap).toList();
-  }
-
-  Future<List<LectureNote>> getNotesForLecture(String lectureId) async {
-    final db = await _db;
-    final rows = await db.query(
-      'lecture_notes',
-      where: 'lecture_id = ?',
-      whereArgs: [lectureId],
-      orderBy: 'updated_at DESC',
-    );
-    return rows.map(LectureNote.fromMap).toList();
-  }
-
-  Future<void> upsertLectureNote(LectureNote note) async {
-    final db = await _db;
-    final computedPlain = note.plainText.isNotEmpty
-        ? note.plainText
-        : LectureNote.computePlainText(note.blocks);
-    await db.insert(
-      'lecture_notes',
-      note
-          .copyWith(plainText: computedPlain, updatedAt: DateTime.now())
-          .toMap(),
-      conflictAlgorithm: ConflictAlgorithm.replace,
-    );
-  }
-
-  Future<void> deleteLectureNote(String noteId) async {
-    final db = await _db;
-    await db.delete('lecture_notes', where: 'id = ?', whereArgs: [noteId]);
-  }
-
-  // ---------------------------------------------------------------------------
   // Backup & Restore (Full JSON Snapshot)
   // ---------------------------------------------------------------------------
 
@@ -1104,7 +1057,6 @@ class SafeBunkRepository {
     'timetable_entries',
     'lectures',
     'attendance',
-    'lecture_notes',
     'notification_settings',
     'app_settings',
   ];

@@ -4,7 +4,6 @@ import 'package:provider/provider.dart';
 import '../providers/safebunk_store.dart';
 import 'home_screen.dart';
 import 'insights_screen.dart';
-import 'notes_screen.dart';
 import 'subjects_screen.dart';
 import 'timetable_screen.dart';
 
@@ -15,7 +14,6 @@ class MainShell extends StatelessWidget {
     HomeScreen(),
     SubjectsScreen(),
     TimetableScreen(),
-    NotesScreen(),
     InsightsScreen(),
   ];
 
@@ -32,7 +30,7 @@ class MainShell extends StatelessWidget {
               SizedBox(height: 14),
               Text(
                 'Loading SafeBunk...',
-                style: TextStyle(fontWeight: FontWeight.w700),
+                style: TextStyle(fontWeight: FontWeight.w600),
               ),
             ],
           ),
@@ -40,13 +38,15 @@ class MainShell extends StatelessWidget {
       );
     }
 
+    final currentIndex = store.selectedNavIndex.clamp(0, _pages.length - 1);
+
     return Scaffold(
       body: IndexedStack(
-        index: store.selectedNavIndex,
+        index: currentIndex,
         children: _pages,
       ),
       bottomNavigationBar: NavigationBar(
-        selectedIndex: store.selectedNavIndex,
+        selectedIndex: currentIndex,
         onDestinationSelected: store.setNavIndex,
         destinations: const [
           NavigationDestination(
@@ -63,11 +63,6 @@ class MainShell extends StatelessWidget {
             icon: Icon(Icons.calendar_view_week_outlined),
             selectedIcon: Icon(Icons.calendar_view_week_rounded),
             label: 'Timetable',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.edit_note_outlined),
-            selectedIcon: Icon(Icons.edit_note_rounded),
-            label: 'Notes',
           ),
           NavigationDestination(
             icon: Icon(Icons.insights_outlined),

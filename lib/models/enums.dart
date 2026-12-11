@@ -110,7 +110,6 @@ enum NotificationCategory {
   safeBunkWarning('safe_bunk_warning', 'Safe-Bunk Warnings'),
   streak('streak', 'Attendance Streak Milestones'),
   endOfDaySummary('end_of_day_summary', 'End-of-Day Summary'),
-  missingNotes('missing_notes', 'Missing Lecture Notes Reminders'),
   timetableActivated('timetable_activated', 'Timetable Activation Alerts');
 
   const NotificationCategory(this.value, this.label);
@@ -151,23 +150,4 @@ enum AttendanceHealthStatus {
   approaching,
   below,
   neutral,
-}
-
-enum NoteBlockType {
-  paragraph('paragraph'),
-  heading1('h1'),
-  heading2('h2'),
-  bullet('bullet'),
-  numbered('numbered'),
-  highlight('highlight');
-
-  const NoteBlockType(this.value);
-  final String value;
-
-  static NoteBlockType fromString(String? value) {
-    return NoteBlockType.values.firstWhere(
-      (e) => e.value == value,
-      orElse: () => NoteBlockType.paragraph,
-    );
-  }
 }

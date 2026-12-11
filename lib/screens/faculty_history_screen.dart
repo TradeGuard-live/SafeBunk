@@ -209,34 +209,9 @@ class FacultyHistoryScreen extends StatelessWidget {
                           '${lec.roomNumber.isNotEmpty ? ' • ${lec.roomNumber}' : ''}',
                         ),
                         const SizedBox(height: 4),
-                        Row(
-                          children: [
-                            StatusBadge.fromAttendanceStatus(
-                              context,
-                              item.status,
-                            ),
-                            const SizedBox(width: 8),
-                            if (item.noteCount > 0)
-                              Chip(
-                                visualDensity: VisualDensity.compact,
-                                avatar: const Icon(
-                                  Icons.description_outlined,
-                                  size: 14,
-                                ),
-                                label: Text(
-                                  '${item.noteCount} note${item.noteCount == 1 ? '' : 's'}',
-                                  style: const TextStyle(fontSize: 11),
-                                ),
-                              )
-                            else
-                              Text(
-                                'No notes',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: sb.mutedTextColor,
-                                ),
-                              ),
-                          ],
+                        StatusBadge.fromAttendanceStatus(
+                          context,
+                          item.status,
                         ),
                       ],
                     ),

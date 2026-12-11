@@ -8,7 +8,6 @@ import '../theme/safebunk_theme.dart';
 import '../widgets/faculty_crud_dialogs.dart';
 import '../widgets/status_pill.dart';
 import '../widgets/subject_attendance_card.dart';
-import '../widgets/what_if_simulator_sheet.dart';
 import 'subject_detail_screen.dart';
 
 class SubjectsScreen extends StatefulWidget {
@@ -210,28 +209,6 @@ class _SubjectsScreenState extends State<SubjectsScreen> {
                       summary.subject,
                       AttendanceStatus.absent,
                     ),
-                    onMarkCancelled: () =>
-                        QuickMarkSubjectHelper.markWithFacultyPicker(
-                      context,
-                      store,
-                      summary.subject,
-                      AttendanceStatus.cancelled,
-                    ),
-                    onEdit: () => SubjectFormDialog.show(
-                      context,
-                      existing: summary.subject,
-                    ),
-                    onMapFaculty: () => MapFacultySubjectDialog.show(
-                      context,
-                      initialSubject: summary.subject,
-                    ),
-                    onSimulate: () => WhatIfSimulatorSheet.show(
-                      context,
-                      title: summary.subject.name,
-                      baseline: summary.overallStats,
-                    ),
-                    onArchiveOrDelete: () =>
-                        _confirmSubjectDelete(context, store, summary.subject),
                   ),
                 ),
               ),
@@ -421,50 +398,6 @@ class _SubjectsScreenState extends State<SubjectsScreen> {
         ],
       ),
     );
-  }
-
-  Future<void> _confirmSubjectDelete(
-    BuildContext context,
-    SafeBunkStore store,
-    Subject subject,
-  ) async {
-    final hasLectures =
-        store.lectures.any((l) => l.subjectId == subject.id);
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(hasLectures ? 'Archive ${subject.name}?' : 'Delete ${subject.name}?'),
-        content: Text(
-          hasLectures
-              ? 'This subject has conducted lecture history. SafeBunk will archive it so attendance records and lecture notes remain preserved.'
-              : 'No lectures have been recorded for this subject yet. It will be permanently deleted.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(hasLectures ? 'Archive' : 'Delete'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed == true) {
-      final hardDeleted = await store.deleteOrArchiveSubject(subject.id);
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              hardDeleted
-                  ? '${subject.name} deleted.'
-                  : '${subject.name} archived safely to preserve attendance & notes.',
-            ),
-          ),
-        );
-      }
-    }
   }
 
   void _showArchivedSubjectsSheet(

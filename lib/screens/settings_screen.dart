@@ -30,77 +30,15 @@ class SettingsScreen extends StatelessWidget {
     final sync = store.cloudSyncService;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Settings & Sync')),
+      appBar: AppBar(title: const Text('Settings')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
         children: [
-          // Personalization & Preferences
-          Text(
-            'Appearance & Alerts',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          const SizedBox(height: 8),
-          Card(
-            child: Column(
-              children: [
-                ListTile(
-                  leading: Icon(Icons.palette_outlined, color: cs.primary),
-                  title: const Text('Theme & Aesthetics'),
-                  subtitle: Text(themeProvider.themeId.label),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const ThemeSettingsScreen(),
-                    ),
-                  ),
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: Icon(
-                    Icons.notifications_active_outlined,
-                    color: cs.primary,
-                  ),
-                  title: const Text('Smart Notification Engine'),
-                  subtitle: Text(
-                    'Personality: ${store.notificationSettings.personality.label}',
-                  ),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const NotificationSettingsScreen(),
-                    ),
-                  ),
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: Icon(Icons.school_outlined, color: cs.primary),
-                  title: const Text('Semester Management'),
-                  subtitle: Text(store.activeSemester?.name ?? 'Semester'),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const SemesterManagementScreen(),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          const SizedBox(height: 18),
-
-          // Attendance Calculation Engine Settings
-          Text(
-            'Attendance Calculation Engine',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          const SizedBox(height: 8),
+          // 1. Attendance Target
+          _SectionHeading('Attendance Target'),
           Card(
             child: Padding(
-              padding: const EdgeInsets.all(14),
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -108,13 +46,13 @@ class SettingsScreen extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
                       const Text(
-                        'Global Target Percentage',
-                        style: TextStyle(fontWeight: FontWeight.w700),
+                        'Default Target Percentage',
+                        style: TextStyle(fontWeight: FontWeight.w600),
                       ),
                       Text(
                         '${settings.defaultTargetPercentage.toStringAsFixed(0)}%',
                         style: TextStyle(
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w800,
                           color: cs.primary,
                           fontSize: 16,
                         ),
@@ -134,11 +72,24 @@ class SettingsScreen extends StatelessWidget {
                       ),
                     ),
                   ),
-                  const Divider(),
-                  const SizedBox(height: 6),
+                ],
+              ),
+            ),
+          ),
+
+          const SizedBox(height: 18),
+
+          // 2. Theory & Lab Calculation Preferences
+          _SectionHeading('Theory & Lab Calculation'),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   const Text(
                     'Theory Attendance Mode',
-                    style: TextStyle(fontWeight: FontWeight.w700),
+                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
                   ),
                   const SizedBox(height: 6),
                   DropdownButtonFormField<TheoryCalculationMode>(
@@ -160,7 +111,7 @@ class SettingsScreen extends StatelessWidget {
                   const SizedBox(height: 14),
                   const Text(
                     'Lab Attendance Mode',
-                    style: TextStyle(fontWeight: FontWeight.w700),
+                    style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
                   ),
                   const SizedBox(height: 6),
                   DropdownButtonFormField<LabCalculationMode>(
@@ -177,18 +128,6 @@ class SettingsScreen extends StatelessWidget {
                       }
                     },
                   ),
-                  const SizedBox(height: 8),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Auto-generate Daily Lectures'),
-                    subtitle: const Text(
-                      'Create daily class instances from active timetable',
-                    ),
-                    value: settings.autoGenerateDailyLectures,
-                    onChanged: (v) => store.updateAppSettings(
-                      settings.copyWith(autoGenerateDailyLectures: v),
-                    ),
-                  ),
                 ],
               ),
             ),
@@ -196,22 +135,43 @@ class SettingsScreen extends StatelessWidget {
 
           const SizedBox(height: 18),
 
-          // PDF Reports & Backup / Restore
-          Text(
-            'PDF Reports, Backup & Restore',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          const SizedBox(height: 8),
+          // 3. Attendance Preferences
+          _SectionHeading('Attendance Preferences'),
           Card(
             child: Column(
               children: [
+                SwitchListTile(
+                  title: const Text('Auto-generate Daily Lectures'),
+                  subtitle: const Text(
+                    'Create daily classes from active timetable',
+                  ),
+                  value: settings.autoGenerateDailyLectures,
+                  onChanged: (v) => store.updateAppSettings(
+                    settings.copyWith(autoGenerateDailyLectures: v),
+                  ),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: Icon(Icons.school_outlined, color: cs.primary),
+                  title: const Text('Semester Management'),
+                  subtitle: Text(store.activeSemester?.name ?? 'Semester'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const SemesterManagementScreen(),
+                    ),
+                  ),
+                ),
+                const Divider(height: 1),
                 ListTile(
                   leading:
                       Icon(Icons.picture_as_pdf_outlined, color: cs.primary),
-                  title: const Text('Export Attendance Summary PDF'),
+                  title: const Text('Export Attendance Report PDF'),
                   subtitle: const Text(
-                    'Semester, subject, faculty & lab attendance report',
+                    'Semester, subject, faculty & lab summary',
                   ),
+                  trailing: const Icon(Icons.chevron_right_rounded),
                   onTap: () {
                     final sem = store.activeSemester;
                     if (sem == null) return;
@@ -233,7 +193,99 @@ class SettingsScreen extends StatelessWidget {
                     );
                   },
                 ),
-                const Divider(height: 1),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 18),
+
+          // 4. Timetable Management
+          _SectionHeading('Timetable Management'),
+          Card(
+            child: Column(
+              children: [
+                ListTile(
+                  leading:
+                      Icon(Icons.calendar_view_week_outlined, color: cs.primary),
+                  title: const Text('Active Timetable'),
+                  subtitle: Text(
+                    store.activeTimetable != null
+                        ? '${store.activeTimetable!.name} (v${store.activeTimetable!.version})'
+                        : 'No active timetable',
+                  ),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () {
+                    store.setNavIndex(2);
+                    Navigator.pop(context);
+                  },
+                ),
+                if (store.timetables.length > 1) ...[
+                  const Divider(height: 1),
+                  ListTile(
+                    leading: Icon(Icons.swap_horiz_rounded, color: cs.primary),
+                    title: const Text('Switch Active Timetable'),
+                    subtitle: Text(
+                      '${store.timetables.length} saved timetables available',
+                    ),
+                    onTap: () => _showSwitchTimetableSheet(context, store),
+                  ),
+                ],
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 18),
+
+          // 5. Notification Preferences
+          _SectionHeading('Notification Preferences'),
+          Card(
+            child: ListTile(
+              leading: Icon(
+                Icons.notifications_active_outlined,
+                color: cs.primary,
+              ),
+              title: const Text('Smart Notifications'),
+              subtitle: Text(
+                store.notificationSettings.masterEnabled
+                    ? '${store.notificationSettings.personality.label} • Enabled'
+                    : 'Notifications paused',
+              ),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const NotificationSettingsScreen(),
+                ),
+              ),
+            ),
+          ),
+
+          const SizedBox(height: 18),
+
+          // 6. Theme & Appearance
+          _SectionHeading('Theme & Appearance'),
+          Card(
+            child: ListTile(
+              leading: Icon(Icons.palette_outlined, color: cs.primary),
+              title: const Text('Theme & Aesthetics'),
+              subtitle: Text(themeProvider.themeId.label),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const ThemeSettingsScreen(),
+                ),
+              ),
+            ),
+          ),
+
+          const SizedBox(height: 18),
+
+          // 7. Backup & Synchronization
+          _SectionHeading('Backup & Synchronization'),
+          Card(
+            child: Column(
+              children: [
                 ListTile(
                   leading: Icon(Icons.backup_outlined, color: cs.primary),
                   title: const Text('Export Local JSON Backup'),
@@ -260,7 +312,7 @@ class SettingsScreen extends StatelessWidget {
                   leading: Icon(Icons.restore_rounded, color: cs.primary),
                   title: const Text('Restore from JSON Backup'),
                   subtitle: const Text(
-                    'Import a previously exported SafeBunk backup file',
+                    'Import a previously exported SafeBunk backup',
                   ),
                   onTap: () async {
                     final picked = await FilePicker.platform.pickFiles(
@@ -291,104 +343,153 @@ class SettingsScreen extends StatelessWidget {
                     }
                   },
                 ),
+                const Divider(height: 1),
+                Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            sync.isFirebaseAvailable
+                                ? Icons.cloud_done_outlined
+                                : Icons.cloud_off_rounded,
+                            color: sync.isFirebaseAvailable
+                                ? sb.safeColor
+                                : sb.mutedTextColor,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              sync.isFirebaseAvailable
+                                  ? (sync.currentUser != null
+                                      ? 'Signed in as ${sync.currentUser!.email}'
+                                      : 'Cloud Sync ready — Sign in to enable')
+                                  : 'Offline-First Mode Active (Local SQLite)',
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        sync.isFirebaseAvailable
+                            ? 'Your data is saved locally first and synced to Firestore when online.'
+                            : 'SafeBunk works 100% offline. Add google-services.json to enable Firebase sync.',
+                        style:
+                            TextStyle(fontSize: 12.5, color: sb.mutedTextColor),
+                      ),
+                      const SizedBox(height: 12),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          if (sync.currentUser == null)
+                            FilledButton.tonal(
+                              onPressed: () =>
+                                  _showCloudAuthDialog(context, store),
+                              child: const Text('Account Sign In'),
+                            )
+                          else ...[
+                            FilledButton(
+                              onPressed: () async {
+                                final msg =
+                                    await sync.pushLocalSnapshotToCloud();
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(content: Text(msg)),
+                                  );
+                                }
+                              },
+                              child: const Text('Sync Now'),
+                            ),
+                            OutlinedButton(
+                              onPressed: () async {
+                                final msg =
+                                    await sync.pullCloudSnapshotToLocal();
+                                await store.refresh();
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(content: Text(msg)),
+                                  );
+                                }
+                              },
+                              child: const Text('Restore Cloud'),
+                            ),
+                            TextButton(
+                              onPressed: () async {
+                                await sync.signOut();
+                                await store.refresh();
+                              },
+                              child: const Text('Sign Out'),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),
 
           const SizedBox(height: 18),
 
-          // Optional Cloud Sync (Firebase Auth + Firestore)
-          Text(
-            'Cloud Synchronization (Optional)',
-            style: Theme.of(context).textTheme.titleMedium,
-          ),
-          const SizedBox(height: 8),
+          // 8. About SafeBunk
+          _SectionHeading('About SafeBunk'),
           Card(
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Icon(
-                        sync.isFirebaseAvailable
-                            ? Icons.cloud_done_outlined
-                            : Icons.cloud_off_rounded,
-                        color: sync.isFirebaseAvailable
-                            ? sb.safeColor
-                            : sb.mutedTextColor,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          sync.isFirebaseAvailable
-                              ? (sync.currentUser != null
-                                  ? 'Signed in as ${sync.currentUser!.email}'
-                                  : 'Cloud Sync ready — Sign in to enable')
-                              : 'Offline-First Mode Active (Local SQLite)',
-                          style: const TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    sync.isFirebaseAvailable
-                        ? 'Your data is always saved locally first and synced to Firestore when connected.'
-                        : 'SafeBunk works 100% offline without an account. Add google-services.json to enable Firebase Auth & Firestore sync.',
-                    style: TextStyle(fontSize: 12.5, color: sb.mutedTextColor),
-                  ),
-                  const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      if (sync.currentUser == null)
-                        FilledButton.tonal(
-                          onPressed: () =>
-                              _showCloudAuthDialog(context, store),
-                          child: const Text('Account Sign In'),
-                        )
-                      else ...[
-                        FilledButton(
-                          onPressed: () async {
-                            final msg = await sync.pushLocalSnapshotToCloud();
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(content: Text(msg)),
-                              );
-                            }
-                          },
-                          child: const Text('Sync Now'),
-                        ),
-                        OutlinedButton(
-                          onPressed: () async {
-                            final msg = await sync.pullCloudSnapshotToLocal();
-                            await store.refresh();
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(content: Text(msg)),
-                              );
-                            }
-                          },
-                          child: const Text('Restore Cloud'),
-                        ),
-                        TextButton(
-                          onPressed: () async {
-                            await sync.signOut();
-                            await store.refresh();
-                          },
-                          child: const Text('Sign Out'),
-                        ),
-                      ],
-                    ],
-                  ),
-                ],
+            child: ListTile(
+              leading: Icon(Icons.info_outline_rounded, color: cs.primary),
+              title: const Text('SafeBunk v1.0.0'),
+              subtitle: const Text(
+                'Offline-first attendance tracker, safe-bunk calculator, and timetable manager.',
               ),
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Future<void> _showSwitchTimetableSheet(
+    BuildContext context,
+    SafeBunkStore store,
+  ) async {
+    await showModalBottomSheet(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Switch Active Timetable',
+                style: Theme.of(ctx).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 8),
+              ...store.timetables.map(
+                (t) => ListTile(
+                  leading: Icon(
+                    t.isActive
+                        ? Icons.radio_button_checked_rounded
+                        : Icons.radio_button_unchecked_rounded,
+                    color: t.isActive ? Theme.of(ctx).colorScheme.primary : null,
+                  ),
+                  title: Text(t.name),
+                  subtitle: Text('Version ${t.version}'),
+                  onTap: () async {
+                    await store.activateTimetable(t.id);
+                    if (ctx.mounted) Navigator.pop(ctx);
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -459,6 +560,23 @@ class SettingsScreen extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _SectionHeading extends StatelessWidget {
+  final String title;
+
+  const _SectionHeading(this.title);
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Text(
+        title,
+        style: Theme.of(context).textTheme.titleMedium,
       ),
     );
   }

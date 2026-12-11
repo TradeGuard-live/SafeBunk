@@ -27,7 +27,7 @@ class ThemeSettingsScreen extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           Text(
-            'Themes instantly update every card, dialog, bottom sheet, navigation bar, notes editor, and notification preview.',
+            'Themes instantly update every card, dialog, bottom sheet, navigation bar, and notification preview.',
             style: TextStyle(color: sb.mutedTextColor, fontSize: 13),
           ),
           const SizedBox(height: 16),

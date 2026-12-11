@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../models/enums.dart';
+import '../models/models.dart';
 import '../providers/safebunk_store.dart';
 import '../services/attendance_engine.dart';
 import '../theme/safebunk_theme.dart';
@@ -15,6 +16,39 @@ class SubjectDetailScreen extends StatelessWidget {
   final String subjectId;
 
   const SubjectDetailScreen({super.key, required this.subjectId});
+
+  Future<void> _confirmArchiveOrDelete(
+    BuildContext context,
+    SafeBunkStore store,
+    Subject subject,
+  ) async {
+    final hasLectures = store.lectures.any((l) => l.subjectId == subject.id);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(hasLectures ? 'Archive ${subject.name}?' : 'Delete ${subject.name}?'),
+        content: Text(
+          hasLectures
+              ? 'This subject has conducted lecture history. SafeBunk will archive it so attendance records remain preserved.'
+              : 'No lectures have been recorded for this subject yet. It will be permanently deleted.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text(hasLectures ? 'Archive' : 'Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await store.deleteOrArchiveSubject(subject.id);
+      if (context.mounted) Navigator.pop(context);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -53,6 +87,39 @@ class SubjectDetailScreen extends StatelessWidget {
             tooltip: 'Edit Subject',
             icon: const Icon(Icons.edit_outlined),
             onPressed: () => SubjectFormDialog.show(context, existing: subject),
+          ),
+          PopupMenuButton<String>(
+            onSelected: (value) {
+              switch (value) {
+                case 'cancelled':
+                  QuickMarkSubjectHelper.markWithFacultyPicker(
+                    context,
+                    store,
+                    subject,
+                    AttendanceStatus.cancelled,
+                  );
+                case 'delete':
+                  _confirmArchiveOrDelete(context, store, subject);
+              }
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(
+                value: 'cancelled',
+                child: ListTile(
+                  dense: true,
+                  leading: Icon(Icons.block_rounded),
+                  title: Text('Log Cancelled Class'),
+                ),
+              ),
+              PopupMenuItem(
+                value: 'delete',
+                child: ListTile(
+                  dense: true,
+                  leading: Icon(Icons.archive_outlined),
+                  title: Text('Archive / Delete'),
+                ),
+              ),
+            ],
           ),
         ],
       ),

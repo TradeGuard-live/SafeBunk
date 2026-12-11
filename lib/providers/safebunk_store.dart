@@ -34,7 +34,6 @@ class SafeBunkStore extends ChangeNotifier {
 
   List<Lecture> _lectures = [];
   Map<String, AttendanceRecord> _attendanceByLectureId = {};
-  List<LectureNote> _notes = [];
 
   String _selectedDateKey = TimeUtils.formatDateKey(DateTime.now());
   int _selectedNavIndex = 0;
@@ -61,7 +60,6 @@ class SafeBunkStore extends ChangeNotifier {
   Timetable? get activeTimetable => _activeTimetable;
   List<TimetableEntry> get activeTimetableEntries => _activeTimetableEntries;
   List<Lecture> get lectures => _lectures;
-  List<LectureNote> get notes => _notes;
   String get selectedDateKey => _selectedDateKey;
   int get selectedNavIndex => _selectedNavIndex;
 
@@ -129,7 +127,6 @@ class SafeBunkStore extends ChangeNotifier {
     _lectures = await repository.getAllLectures(semId);
     final attList = await repository.getAllAttendanceForSemester(semId);
     _attendanceByLectureId = {for (final a in attList) a.lectureId: a};
-    _notes = await repository.getNotesForSemester(semId);
   }
 
   Future<void> refresh() async {
@@ -145,10 +142,6 @@ class SafeBunkStore extends ChangeNotifier {
     final sMap = subjectMap;
     final sfMap = subjectFacultyMap;
     final fMap = facultyMap;
-    final noteCounts = <String, int>{};
-    for (final n in _notes) {
-      noteCounts[n.lectureId] = (noteCounts[n.lectureId] ?? 0) + 1;
-    }
 
     return _lectures.map((lec) {
       final sf = lec.subjectFacultyId != null ? sfMap[lec.subjectFacultyId] : null;
@@ -159,7 +152,6 @@ class SafeBunkStore extends ChangeNotifier {
         subject: sMap[lec.subjectId],
         subjectFaculty: sf,
         faculty: fac,
-        noteCount: noteCounts[lec.id] ?? 0,
       );
     }).toList();
   }
@@ -712,38 +704,6 @@ class SafeBunkStore extends ChangeNotifier {
   ) async {
     await repository.reorderDayEntries(timetableId, dayOfWeek, reordered);
     await _reloadAll();
-    notifyListeners();
-  }
-
-  // ---------------------------------------------------------------------------
-  // Lecture Notes
-  // ---------------------------------------------------------------------------
-
-  List<LectureNote> notesForLecture(String lectureId) =>
-      _notes.where((n) => n.lectureId == lectureId).toList();
-
-  Future<LectureNote> saveLectureNote(LectureNote note) async {
-    final toSave = note.copyWith(
-      plainText: LectureNote.computePlainText(note.blocks),
-      updatedAt: DateTime.now(),
-    );
-    await repository.upsertLectureNote(toSave);
-    _notes = await repository.getNotesForSemester(_activeSemester!.id);
-    notifyListeners();
-    return toSave;
-  }
-
-  Future<void> toggleNoteFavorite(LectureNote note) async {
-    await saveLectureNote(note.copyWith(isFavorite: !note.isFavorite));
-  }
-
-  Future<void> toggleNoteImportant(LectureNote note) async {
-    await saveLectureNote(note.copyWith(isImportant: !note.isImportant));
-  }
-
-  Future<void> deleteLectureNote(String noteId) async {
-    await repository.deleteLectureNote(noteId);
-    _notes = await repository.getNotesForSemester(_activeSemester!.id);
     notifyListeners();
   }
 
