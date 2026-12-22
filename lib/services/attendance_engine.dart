@@ -6,6 +6,7 @@ import '../models/models.dart';
 
 class AttendanceStats {
   final int attended;
+  final int proxy;
   final int missed;
   final int cancelled;
   final int pending;
@@ -21,6 +22,7 @@ class AttendanceStats {
 
   const AttendanceStats({
     required this.attended,
+    this.proxy = 0,
     required this.missed,
     required this.cancelled,
     required this.pending,
@@ -41,12 +43,15 @@ class AttendanceStats {
       missed: 0,
       cancelled: 0,
       pending: 0,
+      proxy: 0,
       targetPercentage: targetPercentage,
     );
   }
 
   /// Core exact formula engine:
   /// - Cancelled and pending lectures are NEVER counted as conducted.
+  /// - Proxy lectures count as attended lectures (and are tracked separately
+  ///   in [proxy] for Super Mode only).
   /// - Current percentage = (Attended / Conducted) * 100.
   /// - Minimum consecutive lectures required to reach target P (0..1):
   ///   N = CEILING((P * Conducted - Attended) / (1 - P)).
@@ -55,9 +60,11 @@ class AttendanceStats {
     required int missed,
     int cancelled = 0,
     int pending = 0,
+    int proxy = 0,
     double targetPercentage = 75.0,
   }) {
     final safeAttended = math.max(0, attended);
+    final safeProxy = math.max(0, proxy);
     final safeMissed = math.max(0, missed);
     final safeCancelled = math.max(0, cancelled);
     final safePending = math.max(0, pending);
@@ -68,6 +75,7 @@ class AttendanceStats {
     if (conducted == 0) {
       return AttendanceStats(
         attended: 0,
+        proxy: safeProxy,
         missed: 0,
         cancelled: safeCancelled,
         pending: safePending,
@@ -147,6 +155,7 @@ class AttendanceStats {
 
     return AttendanceStats(
       attended: safeAttended,
+      proxy: safeProxy,
       missed: safeMissed,
       cancelled: safeCancelled,
       pending: safePending,
@@ -245,6 +254,7 @@ class StreakResult {
 class DayAttendanceSummary {
   final String dateKey;
   final int present;
+  final int proxy;
   final int absent;
   final int cancelled;
   final int pending;
@@ -252,6 +262,7 @@ class DayAttendanceSummary {
   const DayAttendanceSummary({
     required this.dateKey,
     this.present = 0,
+    this.proxy = 0,
     this.absent = 0,
     this.cancelled = 0,
     this.pending = 0,
@@ -267,6 +278,7 @@ class AttendanceEngine {
     double targetPercentage = 75.0,
   }) {
     int attended = 0;
+    int proxy = 0;
     int missed = 0;
     int cancelled = 0;
     int pending = 0;
@@ -275,6 +287,9 @@ class AttendanceEngine {
       switch (item.status) {
         case AttendanceStatus.present:
           attended++;
+        case AttendanceStatus.proxy:
+          attended++;
+          proxy++;
         case AttendanceStatus.absent:
           missed++;
         case AttendanceStatus.cancelled:
@@ -286,6 +301,7 @@ class AttendanceEngine {
 
     return AttendanceStats.calculate(
       attended: attended,
+      proxy: proxy,
       missed: missed,
       cancelled: cancelled,
       pending: pending,
@@ -402,6 +418,7 @@ class AttendanceEngine {
   }) {
     final projected = AttendanceStats.calculate(
       attended: baseline.attended + math.max(0, extraAttend),
+      proxy: baseline.proxy,
       missed: baseline.missed + math.max(0, extraMiss),
       cancelled: baseline.cancelled + math.max(0, extraCancel),
       pending: baseline.pending,
@@ -459,7 +476,7 @@ class AttendanceEngine {
   static StreakResult computeStreaks(List<LectureWithDetails> lectures) {
     final conducted = lectures
         .where((l) =>
-            l.status == AttendanceStatus.present ||
+            l.status.isCountedAsAttended ||
             l.status == AttendanceStatus.absent)
         .toList()
       ..sort((a, b) {
@@ -472,7 +489,7 @@ class AttendanceEngine {
     int longest = 0;
     int running = 0;
     for (final item in conducted) {
-      if (item.status == AttendanceStatus.present) {
+      if (item.status.isCountedAsAttended) {
         running++;
         if (running > longest) longest = running;
       } else {
@@ -482,7 +499,7 @@ class AttendanceEngine {
 
     int current = 0;
     for (int i = conducted.length - 1; i >= 0; i--) {
-      if (conducted[i].status == AttendanceStatus.present) {
+      if (conducted[i].status.isCountedAsAttended) {
         current++;
       } else {
         break;
@@ -500,11 +517,14 @@ class AttendanceEngine {
       buckets.putIfAbsent(l.lecture.date, () => []).add(l);
     }
     return buckets.map((dateKey, list) {
-      int p = 0, a = 0, c = 0, pend = 0;
+      int p = 0, proxy = 0, a = 0, c = 0, pend = 0;
       for (final item in list) {
         switch (item.status) {
           case AttendanceStatus.present:
             p++;
+          case AttendanceStatus.proxy:
+            p++;
+            proxy++;
           case AttendanceStatus.absent:
             a++;
           case AttendanceStatus.cancelled:
@@ -518,6 +538,7 @@ class AttendanceEngine {
         DayAttendanceSummary(
           dateKey: dateKey,
           present: p,
+          proxy: proxy,
           absent: a,
           cancelled: c,
           pending: pend,

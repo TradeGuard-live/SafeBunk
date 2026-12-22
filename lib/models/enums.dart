@@ -35,11 +35,42 @@ enum AttendanceStatus {
   pending('pending', 'Pending'),
   present('present', 'Present'),
   absent('absent', 'Absent'),
-  cancelled('cancelled', 'Cancelled');
+  cancelled('cancelled', 'Cancelled'),
+  proxy('proxy', 'Proxy');
 
   const AttendanceStatus(this.value, this.label);
   final String value;
   final String label;
+
+  /// Both [present] and [proxy] count as attended lectures in calculations.
+  bool get isCountedAsAttended =>
+      this == AttendanceStatus.present || this == AttendanceStatus.proxy;
+
+  /// In Normal Mode, [proxy] is displayed identically to [present].
+  AttendanceStatus displayStatus({required bool superMode}) {
+    if (!superMode && this == AttendanceStatus.proxy) {
+      return AttendanceStatus.present;
+    }
+    return this;
+  }
+
+  /// Status choices exposed in menus/pickers for the active mode.
+  static List<AttendanceStatus> visibleStatuses({required bool superMode}) {
+    return superMode
+        ? const [
+            AttendanceStatus.present,
+            AttendanceStatus.proxy,
+            AttendanceStatus.absent,
+            AttendanceStatus.cancelled,
+            AttendanceStatus.pending,
+          ]
+        : const [
+            AttendanceStatus.present,
+            AttendanceStatus.absent,
+            AttendanceStatus.cancelled,
+            AttendanceStatus.pending,
+          ];
+  }
 
   static AttendanceStatus fromString(String? value) {
     return AttendanceStatus.values.firstWhere(

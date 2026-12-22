@@ -6,6 +6,7 @@ import '../providers/safebunk_store.dart';
 import '../services/attendance_engine.dart';
 import '../theme/safebunk_theme.dart';
 import '../utils/time_utils.dart';
+import '../widgets/proxy_by_dialog.dart';
 import '../widgets/status_pill.dart';
 import 'lecture_detail_screen.dart';
 
@@ -127,6 +128,8 @@ class FacultyHistoryScreen extends StatelessWidget {
                     children: [
                       _Metric('Conducted', '${stats.conducted}'),
                       _Metric('Attended', '${stats.attended}'),
+                      if (store.superModeEnabled)
+                        _Metric('Proxy', '${stats.proxy}'),
                       _Metric('Missed', '${stats.missed}'),
                       _Metric('Cancelled', '${stats.cancelled}'),
                     ],
@@ -209,17 +212,56 @@ class FacultyHistoryScreen extends StatelessWidget {
                           '${lec.roomNumber.isNotEmpty ? ' • ${lec.roomNumber}' : ''}',
                         ),
                         const SizedBox(height: 4),
-                        StatusBadge.fromAttendanceStatus(
-                          context,
-                          item.status,
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            StatusBadge.fromAttendanceStatus(
+                              context,
+                              item.status,
+                              superMode: store.superModeEnabled,
+                            ),
+                            if (store.superModeEnabled &&
+                                item.status == AttendanceStatus.proxy &&
+                                item.proxyBy.isNotEmpty) ...[
+                              const SizedBox(width: 8),
+                              Flexible(
+                                child: Text(
+                                  'by ${item.proxyBy}',
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: sb.proxyColor,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
                         ),
                       ],
                     ),
                     trailing: PopupMenuButton<AttendanceStatus>(
                       icon: const Icon(Icons.edit_outlined, size: 20),
-                      onSelected: (status) =>
-                          store.markLectureAttendance(lec.id, status),
-                      itemBuilder: (_) => AttendanceStatus.values
+                      onSelected: (status) async {
+                        String proxyBy = '';
+                        if (status == AttendanceStatus.proxy) {
+                          final entered = await ProxyByDialog.show(
+                            context,
+                            store,
+                            initialName: item.proxyBy,
+                          );
+                          if (entered == null) return;
+                          proxyBy = entered;
+                        }
+                        await store.markLectureAttendance(
+                          lec.id,
+                          status,
+                          proxyBy: proxyBy,
+                        );
+                      },
+                      itemBuilder: (_) => AttendanceStatus.visibleStatuses(
+                        superMode: store.superModeEnabled,
+                      )
                           .map((s) => PopupMenuItem(
                                 value: s,
                                 child: Text('Mark ${s.label}'),

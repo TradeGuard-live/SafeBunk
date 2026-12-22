@@ -7,6 +7,7 @@ import '../theme/safebunk_theme.dart';
 import '../utils/time_utils.dart';
 import '../widgets/faculty_crud_dialogs.dart';
 import '../widgets/lecture_schedule_tile.dart';
+import '../widgets/proxy_by_dialog.dart';
 import '../widgets/status_pill.dart';
 import '../widgets/subject_attendance_card.dart';
 import 'attendance_calendar_screen.dart';
@@ -74,6 +75,26 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
         actions: [
+          IconButton(
+            tooltip: store.superModeEnabled
+                ? 'Lock Super Mode'
+                : 'Unlock Super Mode',
+            icon: Icon(
+              store.superModeEnabled
+                  ? Icons.lock_open_rounded
+                  : Icons.lock_outline_rounded,
+              color: store.superModeEnabled ? sb.proxyColor : null,
+            ),
+            onPressed: () async {
+              final result = await store.toggleSuperMode();
+              if (!context.mounted) return;
+              if (!result.authenticated && result.message != null) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text(result.message!)),
+                );
+              }
+            },
+          ),
           IconButton(
             tooltip: 'Attendance Calendar',
             icon: const Icon(Icons.calendar_month_outlined),
@@ -173,14 +194,24 @@ class _HomeScreenState extends State<HomeScreen> {
                     const SizedBox(height: 10),
                     Row(
                       children: [
-                        Text(
-                          '${overall.attended} / ${overall.conducted} attended • Target ${overall.targetPercentage.toStringAsFixed(0)}%',
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                            color: sb.mutedTextColor,
+                        Expanded(
+                          child: Text(
+                            store.superModeEnabled
+                                ? '${overall.attended} / ${overall.conducted} attended (${overall.proxy} proxy) • Target ${overall.targetPercentage.toStringAsFixed(0)}%'
+                                : '${overall.attended} / ${overall.conducted} attended • Target ${overall.targetPercentage.toStringAsFixed(0)}%',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: sb.mutedTextColor,
+                            ),
                           ),
                         ),
+                        if (store.superModeEnabled)
+                          StatusBadge(
+                            label: 'Super Mode',
+                            color: sb.proxyColor,
+                            backgroundColor: sb.proxyBgColor,
+                          ),
                       ],
                     ),
                     const SizedBox(height: 4),
@@ -292,6 +323,33 @@ class _HomeScreenState extends State<HomeScreen> {
                           },
                     child: const Text('Present'),
                   ),
+                  if (store.superModeEnabled)
+                    FilledButton.tonal(
+                      onPressed: _selectedLectureIds.isEmpty
+                          ? null
+                          : () async {
+                              final proxyBy = await ProxyByDialog.show(
+                                context,
+                                store,
+                                title: 'Who did these proxies?',
+                              );
+                              if (proxyBy == null) return;
+                              await store.markBulkAttendance(
+                                _selectedLectureIds.toList(),
+                                AttendanceStatus.proxy,
+                                proxyBy: proxyBy,
+                              );
+                              setState(() {
+                                _bulkMode = false;
+                                _selectedLectureIds.clear();
+                              });
+                            },
+                      style: FilledButton.styleFrom(
+                        backgroundColor: sb.proxyBgColor,
+                        foregroundColor: sb.proxyColor,
+                      ),
+                      child: const Text('Proxy'),
+                    ),
                   FilledButton.tonal(
                     onPressed: _selectedLectureIds.isEmpty
                         ? null
@@ -374,6 +432,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     isUpcoming: isUpcoming,
                     selectionMode: _bulkMode,
                     isSelected: _selectedLectureIds.contains(lec.id),
+                    superMode: store.superModeEnabled,
                     onToggleSelect: () {
                       setState(() {
                         if (!_selectedLectureIds.add(lec.id)) {
@@ -381,8 +440,23 @@ class _HomeScreenState extends State<HomeScreen> {
                         }
                       });
                     },
-                    onStatusSelected: (status) =>
-                        store.markLectureAttendance(lec.id, status),
+                    onStatusSelected: (status) async {
+                      String proxyBy = '';
+                      if (status == AttendanceStatus.proxy) {
+                        final entered = await ProxyByDialog.show(
+                          context,
+                          store,
+                          initialName: item.proxyBy,
+                        );
+                        if (entered == null) return;
+                        proxyBy = entered;
+                      }
+                      await store.markLectureAttendance(
+                        lec.id,
+                        status,
+                        proxyBy: proxyBy,
+                      );
+                    },
                     onTap: () {
                       Navigator.push(
                         context,
@@ -463,6 +537,15 @@ class _HomeScreenState extends State<HomeScreen> {
                         summary.subject,
                         AttendanceStatus.absent,
                       ),
+                      superMode: store.superModeEnabled,
+                      onMarkProxy: store.superModeEnabled
+                          ? () => QuickMarkSubjectHelper.markWithFacultyPicker(
+                                context,
+                                store,
+                                summary.subject,
+                                AttendanceStatus.proxy,
+                              )
+                          : null,
                     ),
                   ),
                 ),

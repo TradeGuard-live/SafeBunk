@@ -152,6 +152,42 @@ class SettingsScreen extends StatelessWidget {
                 ),
                 const Divider(height: 1),
                 ListTile(
+                  leading: Icon(
+                    store.superModeEnabled
+                        ? Icons.lock_open_rounded
+                        : Icons.fingerprint_rounded,
+                    color: store.superModeEnabled ? sb.proxyColor : cs.primary,
+                  ),
+                  title: const Text('Super Mode'),
+                  subtitle: Text(
+                    store.superModeEnabled
+                        ? 'Unlocked • Tap to lock back to Normal Mode'
+                        : 'Locked • Unlock with fingerprint or device lock',
+                  ),
+                  trailing: Switch(
+                    value: store.superModeEnabled,
+                    onChanged: (_) async {
+                      final result = await store.toggleSuperMode();
+                      if (!context.mounted) return;
+                      if (!result.authenticated && result.message != null) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text(result.message!)),
+                        );
+                      }
+                    },
+                  ),
+                  onTap: () async {
+                    final result = await store.toggleSuperMode();
+                    if (!context.mounted) return;
+                    if (!result.authenticated && result.message != null) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(result.message!)),
+                      );
+                    }
+                  },
+                ),
+                const Divider(height: 1),
+                ListTile(
                   leading: Icon(Icons.school_outlined, color: cs.primary),
                   title: const Text('Semester Management'),
                   subtitle: Text(store.activeSemester?.name ?? 'Semester'),
@@ -187,6 +223,12 @@ class SettingsScreen extends StatelessWidget {
                             overallStats: store.overallStats,
                             summaries: store.subjectSummaries,
                             streaks: store.streaks,
+                            includeProxy: store.superModeEnabled,
+                            proxyByPerson: store.superModeEnabled
+                                ? store.proxyHelperSummaries
+                                    .map((p) => MapEntry(p.name, p.count))
+                                    .toList()
+                                : const [],
                           ),
                         ),
                       ),

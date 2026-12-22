@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
+import '../models/enums.dart';
 import '../providers/safebunk_store.dart';
 import '../theme/safebunk_theme.dart';
 import '../utils/time_utils.dart';
 import '../widgets/lecture_schedule_tile.dart';
+import '../widgets/proxy_by_dialog.dart';
 import 'daily_attendance_screen.dart';
 import 'lecture_detail_screen.dart';
 
@@ -141,7 +143,12 @@ class _AttendanceCalendarScreenState extends State<AttendanceCalendarScreen> {
                       Color textCol = cs.onSurface;
                       if (summary != null) {
                         if (summary.conducted > 0) {
-                          if (summary.absent == 0) {
+                          if (store.superModeEnabled &&
+                              summary.proxy > 0 &&
+                              summary.absent == 0) {
+                            bg = sb.proxyBgColor;
+                            textCol = sb.proxyColor;
+                          } else if (summary.absent == 0) {
                             bg = sb.safeBgColor;
                             textCol = sb.safeColor;
                           } else if (summary.present == 0) {
@@ -195,6 +202,8 @@ class _AttendanceCalendarScreenState extends State<AttendanceCalendarScreen> {
                     runSpacing: 6,
                     children: [
                       _LegendDot(color: sb.safeColor, label: 'All Present'),
+                      if (store.superModeEnabled)
+                        _LegendDot(color: sb.proxyColor, label: 'Proxy'),
                       _LegendDot(
                           color: sb.approachingColor, label: 'Mixed Day'),
                       _LegendDot(color: sb.belowColor, label: 'All Absent'),
@@ -246,8 +255,24 @@ class _AttendanceCalendarScreenState extends State<AttendanceCalendarScreen> {
                 padding: const EdgeInsets.only(bottom: 10),
                 child: LectureScheduleTile(
                   item: item,
-                  onStatusSelected: (status) =>
-                      store.markLectureAttendance(item.lecture.id, status),
+                  superMode: store.superModeEnabled,
+                  onStatusSelected: (status) async {
+                    String proxyBy = '';
+                    if (status == AttendanceStatus.proxy) {
+                      final entered = await ProxyByDialog.show(
+                        context,
+                        store,
+                        initialName: item.proxyBy,
+                      );
+                      if (entered == null) return;
+                      proxyBy = entered;
+                    }
+                    await store.markLectureAttendance(
+                      item.lecture.id,
+                      status,
+                      proxyBy: proxyBy,
+                    );
+                  },
                   onTap: () {
                     Navigator.push(
                       context,

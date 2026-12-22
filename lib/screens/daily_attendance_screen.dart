@@ -7,6 +7,7 @@ import '../providers/safebunk_store.dart';
 import '../theme/safebunk_theme.dart';
 import '../utils/time_utils.dart';
 import '../widgets/lecture_schedule_tile.dart';
+import '../widgets/proxy_by_dialog.dart';
 import '../widgets/status_pill.dart';
 import 'attendance_calendar_screen.dart';
 import 'lecture_detail_screen.dart';
@@ -198,6 +199,30 @@ class _DailyAttendanceScreenState extends State<DailyAttendanceScreen> {
                           ),
                           child: const Text('Mark Present'),
                         ),
+                        if (store.superModeEnabled)
+                          FilledButton.tonal(
+                            onPressed: () async {
+                              final ids = _selectedIds.isEmpty
+                                  ? lectures.map((e) => e.lecture.id).toList()
+                                  : _selectedIds.toList();
+                              final proxyBy = await ProxyByDialog.show(
+                                context,
+                                store,
+                                title: 'Who did these proxies?',
+                              );
+                              if (proxyBy == null) return;
+                              await store.markBulkAttendance(
+                                ids,
+                                AttendanceStatus.proxy,
+                                proxyBy: proxyBy,
+                              );
+                            },
+                            style: FilledButton.styleFrom(
+                              backgroundColor: sb.proxyBgColor,
+                              foregroundColor: sb.proxyColor,
+                            ),
+                            child: const Text('Mark Proxy'),
+                          ),
                         FilledButton.tonal(
                           onPressed: () {
                             final ids = _selectedIds.isEmpty
@@ -270,6 +295,7 @@ class _DailyAttendanceScreenState extends State<DailyAttendanceScreen> {
                           isUpcoming: isUpcoming,
                           selectionMode: true,
                           isSelected: _selectedIds.contains(lec.id),
+                          superMode: store.superModeEnabled,
                           onToggleSelect: () {
                             setState(() {
                               if (!_selectedIds.add(lec.id)) {
@@ -277,8 +303,23 @@ class _DailyAttendanceScreenState extends State<DailyAttendanceScreen> {
                               }
                             });
                           },
-                          onStatusSelected: (status) =>
-                              store.markLectureAttendance(lec.id, status),
+                          onStatusSelected: (status) async {
+                            String proxyBy = '';
+                            if (status == AttendanceStatus.proxy) {
+                              final entered = await ProxyByDialog.show(
+                                context,
+                                store,
+                                initialName: item.proxyBy,
+                              );
+                              if (entered == null) return;
+                              proxyBy = entered;
+                            }
+                            await store.markLectureAttendance(
+                              lec.id,
+                              status,
+                              proxyBy: proxyBy,
+                            );
+                          },
                           onTap: () {
                             Navigator.push(
                               context,
@@ -317,6 +358,7 @@ class _DailyAttendanceScreenState extends State<DailyAttendanceScreen> {
     TimeOfDay end = const TimeOfDay(hour: 15, minute: 0);
     final roomCtrl = TextEditingController();
     final topicCtrl = TextEditingController();
+    final proxyByCtrl = TextEditingController();
     bool isRescheduled = false;
 
     await showDialog(
@@ -441,7 +483,9 @@ class _DailyAttendanceScreenState extends State<DailyAttendanceScreen> {
                     initialValue: selectedStatus,
                     decoration:
                         const InputDecoration(labelText: 'Initial Status'),
-                    items: AttendanceStatus.values
+                    items: AttendanceStatus.visibleStatuses(
+                      superMode: store.superModeEnabled,
+                    )
                         .map((s) =>
                             DropdownMenuItem(value: s, child: Text(s.label)))
                         .toList(),
@@ -449,6 +493,18 @@ class _DailyAttendanceScreenState extends State<DailyAttendanceScreen> {
                       if (val != null) setDlg(() => selectedStatus = val);
                     },
                   ),
+                  if (store.superModeEnabled &&
+                      selectedStatus == AttendanceStatus.proxy) ...[
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: proxyByCtrl,
+                      textCapitalization: TextCapitalization.words,
+                      decoration: const InputDecoration(
+                        labelText: 'Proxy done by (Optional)',
+                        hintText: 'e.g., Rahul',
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 10),
                   TextField(
                     controller: roomCtrl,
@@ -497,6 +553,9 @@ class _DailyAttendanceScreenState extends State<DailyAttendanceScreen> {
                     roomNumber: roomCtrl.text.trim(),
                     topic: topicCtrl.text.trim(),
                     initialStatus: selectedStatus,
+                    proxyBy: selectedStatus == AttendanceStatus.proxy
+                        ? proxyByCtrl.text.trim()
+                        : '',
                     isRescheduled: isRescheduled,
                   );
                   if (ctx.mounted) Navigator.pop(ctx);

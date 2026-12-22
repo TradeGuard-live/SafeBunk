@@ -5,17 +5,33 @@ import '../data/safebunk_repository.dart';
 import '../models/enums.dart';
 import '../models/models.dart';
 import '../services/attendance_engine.dart';
+import '../services/biometric_auth_service.dart';
 import '../services/cloud_sync_service.dart';
 import '../services/notification_service.dart';
 import '../utils/time_utils.dart';
+
+class ProxyHelperSummary {
+  final String name;
+  final List<LectureWithDetails> lectures;
+
+  const ProxyHelperSummary({
+    required this.name,
+    required this.lectures,
+  });
+
+  int get count => lectures.length;
+}
 
 class SafeBunkStore extends ChangeNotifier {
   final SafeBunkRepository repository;
   final NotificationService notificationService;
   final CloudSyncService cloudSyncService;
+  final BiometricAuthService biometricAuthService;
 
   bool _isLoading = true;
   String? _errorMessage;
+  bool _superModeEnabled = false;
+  bool _isAuthenticatingSuperMode = false;
 
   UserProfile? _user;
   AppSettings _appSettings = AppSettings.defaults();
@@ -42,11 +58,13 @@ class SafeBunkStore extends ChangeNotifier {
     required this.repository,
     required this.notificationService,
     required this.cloudSyncService,
-  });
+    BiometricAuthService? biometricAuthService,
+  }) : biometricAuthService = biometricAuthService ?? BiometricAuthService();
 
   // Getters
   bool get isLoading => _isLoading;
   String? get errorMessage => _errorMessage;
+  bool get superModeEnabled => _superModeEnabled;
   UserProfile? get user => _user;
   AppSettings get appSettings => _appSettings;
   NotificationSettings get notificationSettings => _notificationSettings;
@@ -73,6 +91,39 @@ class SafeBunkStore extends ChangeNotifier {
   void setNavIndex(int index) {
     if (_selectedNavIndex == index) return;
     _selectedNavIndex = index;
+    notifyListeners();
+  }
+
+  /// Unlocks Super Mode via biometric/device authentication, or locks back to
+  /// Normal Mode if already unlocked.
+  Future<BiometricAuthResult> toggleSuperMode() async {
+    if (_superModeEnabled) {
+      _superModeEnabled = false;
+      notifyListeners();
+      return const BiometricAuthResult(authenticated: true);
+    }
+
+    if (_isAuthenticatingSuperMode) {
+      return const BiometricAuthResult(authenticated: false);
+    }
+
+    _isAuthenticatingSuperMode = true;
+    try {
+      final result = await biometricAuthService.authenticateForSuperMode();
+      if (result.authenticated) {
+        _superModeEnabled = true;
+        notifyListeners();
+      }
+      return result;
+    } finally {
+      _isAuthenticatingSuperMode = false;
+    }
+  }
+
+  /// Immediately returns to Normal Mode when the app goes to the background.
+  void lockSuperMode() {
+    if (!_superModeEnabled || _isAuthenticatingSuperMode) return;
+    _superModeEnabled = false;
     notifyListeners();
   }
 
@@ -209,6 +260,72 @@ class SafeBunkStore extends ChangeNotifier {
   Map<String, DayAttendanceSummary> get calendarHeatmap =>
       AttendanceEngine.computeDailyHeatmap(allLectureDetails);
 
+  static String _preferredDisplayName(String existing, String candidate) {
+    final existingHasUpper =
+        existing.isNotEmpty && existing[0] == existing[0].toUpperCase();
+    final candidateHasUpper =
+        candidate.isNotEmpty && candidate[0] == candidate[0].toUpperCase();
+    if (!existingHasUpper && candidateHasUpper) return candidate;
+    return existing;
+  }
+
+  /// Distinct proxy helper names sorted by most frequent (for quick-select chips).
+  List<String> get knownProxyNames {
+    final counts = <String, int>{};
+    final display = <String, String>{};
+    for (final item in allLectureDetails) {
+      if (item.status != AttendanceStatus.proxy) continue;
+      final trimmed = item.proxyBy.trim();
+      if (trimmed.isEmpty) continue;
+      final key = trimmed.toLowerCase();
+      counts[key] = (counts[key] ?? 0) + 1;
+      display[key] = display.containsKey(key)
+          ? _preferredDisplayName(display[key]!, trimmed)
+          : trimmed;
+    }
+    final keys = counts.keys.toList()
+      ..sort((a, b) {
+        final cmp = counts[b]!.compareTo(counts[a]!);
+        return cmp != 0 ? cmp : display[a]!.compareTo(display[b]!);
+      });
+    return keys.map((k) => display[k]!).toList();
+  }
+
+  /// Grouped summary of who covered proxies and how many times (Super Mode only).
+  List<ProxyHelperSummary> get proxyHelperSummaries {
+    final buckets = <String, List<LectureWithDetails>>{};
+    final display = <String, String>{};
+    for (final item in allLectureDetails) {
+      if (item.status != AttendanceStatus.proxy) continue;
+      final trimmed = item.proxyBy.trim();
+      final key = trimmed.isEmpty ? '__unspecified__' : trimmed.toLowerCase();
+      final candidate = trimmed.isEmpty ? 'Unspecified' : trimmed;
+      display[key] = display.containsKey(key)
+          ? _preferredDisplayName(display[key]!, candidate)
+          : candidate;
+      buckets.putIfAbsent(key, () => []).add(item);
+    }
+    final result = buckets.entries.map((entry) {
+      final list = List<LectureWithDetails>.from(entry.value)
+        ..sort((a, b) {
+          final d = b.lecture.date.compareTo(a.lecture.date);
+          return d != 0
+              ? d
+              : b.lecture.startTimeMinutes
+                  .compareTo(a.lecture.startTimeMinutes);
+        });
+      return ProxyHelperSummary(name: display[entry.key]!, lectures: list);
+    }).toList()
+      ..sort((a, b) {
+        final cmp = b.count.compareTo(a.count);
+        if (cmp != 0) return cmp;
+        if (a.name == 'Unspecified') return 1;
+        if (b.name == 'Unspecified') return -1;
+        return a.name.toLowerCase().compareTo(b.name.toLowerCase());
+      });
+    return result;
+  }
+
   // ---------------------------------------------------------------------------
   // Date Selection & Daily Lecture Generation
   // ---------------------------------------------------------------------------
@@ -243,11 +360,13 @@ class SafeBunkStore extends ChangeNotifier {
     String lectureId,
     AttendanceStatus status, {
     String remarks = '',
+    String proxyBy = '',
   }) async {
     final record = await repository.markAttendance(
       lectureId: lectureId,
       status: status,
       remarks: remarks,
+      proxyBy: proxyBy,
     );
     _attendanceByLectureId[lectureId] = record;
     notifyListeners();
@@ -257,10 +376,11 @@ class SafeBunkStore extends ChangeNotifier {
 
   Future<void> markBulkAttendance(
     List<String> lectureIds,
-    AttendanceStatus status,
-  ) async {
+    AttendanceStatus status, {
+    String proxyBy = '',
+  }) async {
     if (lectureIds.isEmpty) return;
-    await repository.markBulkAttendance(lectureIds, status);
+    await repository.markBulkAttendance(lectureIds, status, proxyBy: proxyBy);
     final semId = _activeSemester!.id;
     final attList = await repository.getAllAttendanceForSemester(semId);
     _attendanceByLectureId = {for (final a in attList) a.lectureId: a};
@@ -271,6 +391,7 @@ class SafeBunkStore extends ChangeNotifier {
     String subjectId,
     AttendanceStatus status, {
     String? subjectFacultyId,
+    String proxyBy = '',
   }) async {
     final sem = _activeSemester;
     if (sem == null) return;
@@ -279,6 +400,7 @@ class SafeBunkStore extends ChangeNotifier {
       subjectId: subjectId,
       subjectFacultyId: subjectFacultyId,
       status: status,
+      proxyBy: proxyBy,
     );
     await _reloadAll();
     notifyListeners();
@@ -295,6 +417,7 @@ class SafeBunkStore extends ChangeNotifier {
     String roomNumber = '',
     String topic = '',
     AttendanceStatus initialStatus = AttendanceStatus.pending,
+    String proxyBy = '',
     bool isRescheduled = false,
   }) async {
     final sem = _activeSemester!;
@@ -309,6 +432,7 @@ class SafeBunkStore extends ChangeNotifier {
       roomNumber: roomNumber,
       topic: topic,
       initialStatus: initialStatus,
+      proxyBy: proxyBy,
       isRescheduled: isRescheduled,
     );
     await _reloadAll();
@@ -371,7 +495,7 @@ class SafeBunkStore extends ChangeNotifier {
           dedupKey: 'low_${summary.subject.id}',
         );
       }
-    } else if (status == AttendanceStatus.present) {
+    } else if (status.isCountedAsAttended) {
       final currentStreak = streaks.currentStreak;
       if (currentStreak > 0 && currentStreak % 5 == 0) {
         final payload = NotificationService.buildMessage(

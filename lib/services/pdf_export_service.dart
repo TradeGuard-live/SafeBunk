@@ -14,6 +14,8 @@ class PdfExportService {
     required AttendanceStats overallStats,
     required List<SubjectAttendanceSummary> summaries,
     required StreakResult streaks,
+    bool includeProxy = false,
+    List<MapEntry<String, int>> proxyByPerson = const [],
   }) async {
     final doc = pw.Document(
       title: 'SafeBunk Attendance Report - ${semester.name}',
@@ -61,6 +63,7 @@ class PdfExportService {
               children: [
                 _metricCell('Overall', '${overallStats.percentage.toStringAsFixed(1)}%'),
                 _metricCell('Attended', '${overallStats.attended} / ${overallStats.conducted}'),
+                if (includeProxy) _metricCell('Proxy', '${overallStats.proxy}'),
                 _metricCell('Missed', '${overallStats.missed}'),
                 _metricCell('Cancelled', '${overallStats.cancelled}'),
                 _metricCell('Best Streak', '${streaks.longestStreak}'),
@@ -89,6 +92,7 @@ class PdfExportService {
             headers: [
               'Subject',
               'Attended',
+              if (includeProxy) 'Proxy',
               'Conducted',
               'Percentage',
               'Target',
@@ -99,6 +103,7 @@ class PdfExportService {
               return [
                 s.subject.name,
                 '${st.attended}',
+                if (includeProxy) '${st.proxy}',
                 '${st.conducted}',
                 '${st.percentage.toStringAsFixed(1)}%',
                 '${st.targetPercentage.toStringAsFixed(0)}%',
@@ -109,6 +114,27 @@ class PdfExportService {
             }).toList(),
           ),
           pw.SizedBox(height: 18),
+          if (includeProxy && proxyByPerson.isNotEmpty) ...[
+            pw.Text(
+              'Proxy Summary by Person',
+              style: pw.TextStyle(
+                fontSize: 13,
+                fontWeight: pw.FontWeight.bold,
+                color: PdfColors.grey900,
+              ),
+            ),
+            pw.SizedBox(height: 6),
+            ...proxyByPerson.map(
+              (entry) => pw.Padding(
+                padding: const pw.EdgeInsets.only(left: 10, bottom: 2),
+                child: pw.Text(
+                  '- ${entry.key}: ${entry.value} lecture${entry.value == 1 ? '' : 's'}',
+                  style: const pw.TextStyle(fontSize: 9.5),
+                ),
+              ),
+            ),
+            pw.SizedBox(height: 14),
+          ],
           for (final s in summaries)
             if (s.theoryBreakdowns.isNotEmpty || s.labBreakdowns.isNotEmpty) ...[
               pw.Text(

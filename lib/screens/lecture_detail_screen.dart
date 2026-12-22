@@ -5,6 +5,7 @@ import '../models/enums.dart';
 import '../providers/safebunk_store.dart';
 import '../theme/safebunk_theme.dart';
 import '../utils/time_utils.dart';
+import '../widgets/proxy_by_dialog.dart';
 import '../widgets/status_pill.dart';
 
 class LectureDetailScreen extends StatelessWidget {
@@ -85,7 +86,11 @@ class LectureDetailScreen extends StatelessWidget {
                           ),
                         ),
                       ),
-                      StatusBadge.fromAttendanceStatus(context, detail.status),
+                      StatusBadge.fromAttendanceStatus(
+                        context,
+                        detail.status,
+                        superMode: store.superModeEnabled,
+                      ),
                     ],
                   ),
                   const SizedBox(height: 8),
@@ -115,15 +120,77 @@ class LectureDetailScreen extends StatelessWidget {
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,
-                    children: AttendanceStatus.values.map((s) {
+                    children: AttendanceStatus.visibleStatuses(
+                      superMode: store.superModeEnabled,
+                    ).map((s) {
                       return ChoiceChip(
                         label: Text(s.label),
-                        selected: detail.status == s,
-                        onSelected: (_) =>
-                            store.markLectureAttendance(lec.id, s),
+                        selected: detail.status.displayStatus(
+                              superMode: store.superModeEnabled,
+                            ) ==
+                            s,
+                        onSelected: (_) async {
+                          String proxyBy = '';
+                          if (s == AttendanceStatus.proxy) {
+                            final entered = await ProxyByDialog.show(
+                              context,
+                              store,
+                              initialName: detail.proxyBy,
+                            );
+                            if (entered == null) return;
+                            proxyBy = entered;
+                          }
+                          await store.markLectureAttendance(
+                            lec.id,
+                            s,
+                            proxyBy: proxyBy,
+                          );
+                        },
                       );
                     }).toList(),
                   ),
+                  if (store.superModeEnabled &&
+                      detail.status == AttendanceStatus.proxy) ...[
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.how_to_reg_rounded,
+                          size: 18,
+                          color: sb.proxyColor,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            detail.proxyBy.isNotEmpty
+                                ? 'Proxy by ${detail.proxyBy}'
+                                : 'Proxy person not specified',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: sb.proxyColor,
+                            ),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () async {
+                            final entered = await ProxyByDialog.show(
+                              context,
+                              store,
+                              initialName: detail.proxyBy,
+                              title: 'Edit proxy person',
+                            );
+                            if (entered == null) return;
+                            await store.markLectureAttendance(
+                              lec.id,
+                              AttendanceStatus.proxy,
+                              proxyBy: entered,
+                            );
+                          },
+                          child: const Text('Edit'),
+                        ),
+                      ],
+                    ),
+                  ],
                 ],
               ),
             ),

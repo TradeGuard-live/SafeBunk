@@ -133,15 +133,23 @@ class StatusBadge extends StatelessWidget {
 
   factory StatusBadge.fromAttendanceStatus(
     BuildContext context,
-    AttendanceStatus status,
-  ) {
+    AttendanceStatus status, {
+    bool superMode = false,
+  }) {
     final sb = context.sbTheme;
-    return switch (status) {
+    final visible = status.displayStatus(superMode: superMode);
+    return switch (visible) {
       AttendanceStatus.present => StatusBadge(
           label: 'Present',
           color: sb.safeColor,
           backgroundColor: sb.safeBgColor,
           icon: Icons.check_circle_rounded,
+        ),
+      AttendanceStatus.proxy => StatusBadge(
+          label: 'Proxy',
+          color: sb.proxyColor,
+          backgroundColor: sb.proxyBgColor,
+          icon: Icons.how_to_reg_rounded,
         ),
       AttendanceStatus.absent => StatusBadge(
           label: 'Absent',

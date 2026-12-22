@@ -7,6 +7,7 @@ import '../providers/safebunk_store.dart';
 import '../services/attendance_engine.dart';
 import '../theme/safebunk_theme.dart';
 import '../widgets/faculty_crud_dialogs.dart';
+import '../widgets/proxy_by_dialog.dart';
 import '../widgets/status_pill.dart';
 import '../widgets/what_if_simulator_sheet.dart';
 import 'faculty_history_screen.dart';
@@ -91,6 +92,13 @@ class SubjectDetailScreen extends StatelessWidget {
           PopupMenuButton<String>(
             onSelected: (value) {
               switch (value) {
+                case 'proxy':
+                  QuickMarkSubjectHelper.markWithFacultyPicker(
+                    context,
+                    store,
+                    subject,
+                    AttendanceStatus.proxy,
+                  );
                 case 'cancelled':
                   QuickMarkSubjectHelper.markWithFacultyPicker(
                     context,
@@ -102,8 +110,17 @@ class SubjectDetailScreen extends StatelessWidget {
                   _confirmArchiveOrDelete(context, store, subject);
               }
             },
-            itemBuilder: (_) => const [
-              PopupMenuItem(
+            itemBuilder: (_) => [
+              if (store.superModeEnabled)
+                const PopupMenuItem(
+                  value: 'proxy',
+                  child: ListTile(
+                    dense: true,
+                    leading: Icon(Icons.how_to_reg_rounded),
+                    title: Text('Log Proxy Class'),
+                  ),
+                ),
+              const PopupMenuItem(
                 value: 'cancelled',
                 child: ListTile(
                   dense: true,
@@ -111,7 +128,7 @@ class SubjectDetailScreen extends StatelessWidget {
                   title: Text('Log Cancelled Class'),
                 ),
               ),
-              PopupMenuItem(
+              const PopupMenuItem(
                 value: 'delete',
                 child: ListTile(
                   dense: true,
@@ -183,7 +200,9 @@ class SubjectDetailScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        '${stats.attended} attended • ${stats.missed} missed • ${stats.cancelled} cancelled',
+                        store.superModeEnabled
+                            ? '${stats.attended} attended (${stats.proxy} proxy) • ${stats.missed} missed • ${stats.cancelled} cancelled'
+                            : '${stats.attended} attended • ${stats.missed} missed • ${stats.cancelled} cancelled',
                         style: TextStyle(
                           fontSize: 12.5,
                           color: sb.mutedTextColor,
@@ -261,6 +280,7 @@ class SubjectDetailScreen extends StatelessWidget {
                   'Combined Theory (${subject.shortName.isNotEmpty ? subject.shortName : subject.name})',
               stats: summary.combinedTheoryStats!,
               icon: Icons.layers_rounded,
+              superMode: store.superModeEnabled,
             ),
 
           if (summary.theoryBreakdowns.isEmpty &&
@@ -279,6 +299,7 @@ class SubjectDetailScreen extends StatelessWidget {
                 padding: const EdgeInsets.only(top: 8),
                 child: _FacultyBreakdownCard(
                   breakdown: tb,
+                  superMode: store.superModeEnabled,
                   onTap: () {
                     Navigator.push(
                       context,
@@ -295,6 +316,21 @@ class SubjectDetailScreen extends StatelessWidget {
                     AttendanceStatus.present,
                     subjectFacultyId: tb.subjectFaculty.id,
                   ),
+                  onMarkProxy: store.superModeEnabled
+                      ? () async {
+                          final proxyBy = await ProxyByDialog.show(
+                            context,
+                            store,
+                          );
+                          if (proxyBy == null) return;
+                          await store.quickMarkSubject(
+                            subject.id,
+                            AttendanceStatus.proxy,
+                            subjectFacultyId: tb.subjectFaculty.id,
+                            proxyBy: proxyBy,
+                          );
+                        }
+                      : null,
                   onMarkAbsent: () => store.quickMarkSubject(
                     subject.id,
                     AttendanceStatus.absent,
@@ -356,6 +392,7 @@ class SubjectDetailScreen extends StatelessWidget {
                   'Combined Labs (${subject.shortName.isNotEmpty ? subject.shortName : subject.name})',
               stats: summary.combinedLabStats!,
               icon: Icons.science_rounded,
+              superMode: store.superModeEnabled,
             ),
 
           if (summary.labBreakdowns.isEmpty && summary.combinedLabStats == null)
@@ -373,6 +410,7 @@ class SubjectDetailScreen extends StatelessWidget {
                 padding: const EdgeInsets.only(top: 8),
                 child: _FacultyBreakdownCard(
                   breakdown: lb,
+                  superMode: store.superModeEnabled,
                   onTap: () {
                     Navigator.push(
                       context,
@@ -389,6 +427,21 @@ class SubjectDetailScreen extends StatelessWidget {
                     AttendanceStatus.present,
                     subjectFacultyId: lb.subjectFaculty.id,
                   ),
+                  onMarkProxy: store.superModeEnabled
+                      ? () async {
+                          final proxyBy = await ProxyByDialog.show(
+                            context,
+                            store,
+                          );
+                          if (proxyBy == null) return;
+                          await store.quickMarkSubject(
+                            subject.id,
+                            AttendanceStatus.proxy,
+                            subjectFacultyId: lb.subjectFaculty.id,
+                            proxyBy: proxyBy,
+                          );
+                        }
+                      : null,
                   onMarkAbsent: () => store.quickMarkSubject(
                     subject.id,
                     AttendanceStatus.absent,
@@ -413,11 +466,13 @@ class _CombinedStatsCard extends StatelessWidget {
   final String title;
   final AttendanceStats stats;
   final IconData icon;
+  final bool superMode;
 
   const _CombinedStatsCard({
     required this.title,
     required this.stats,
     required this.icon,
+    this.superMode = false,
   });
 
   @override
@@ -444,7 +499,9 @@ class _CombinedStatsCard extends StatelessWidget {
                     style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
                   Text(
-                    '${stats.attended}/${stats.conducted} conducted • ${stats.summaryMessage}',
+                    superMode && stats.proxy > 0
+                        ? '${stats.attended}/${stats.conducted} (${stats.proxy} proxy) • ${stats.summaryMessage}'
+                        : '${stats.attended}/${stats.conducted} conducted • ${stats.summaryMessage}',
                     style: TextStyle(fontSize: 12, color: sb.mutedTextColor),
                   ),
                 ],
@@ -487,16 +544,20 @@ class _EmptyRoleCard extends StatelessWidget {
 
 class _FacultyBreakdownCard extends StatelessWidget {
   final FacultyAttendanceBreakdown breakdown;
+  final bool superMode;
   final VoidCallback onTap;
   final VoidCallback onMarkPresent;
+  final VoidCallback? onMarkProxy;
   final VoidCallback onMarkAbsent;
   final VoidCallback onEditMapping;
   final VoidCallback onRemove;
 
   const _FacultyBreakdownCard({
     required this.breakdown,
+    this.superMode = false,
     required this.onTap,
     required this.onMarkPresent,
+    this.onMarkProxy,
     required this.onMarkAbsent,
     required this.onEditMapping,
     required this.onRemove,
@@ -547,7 +608,9 @@ class _FacultyBreakdownCard extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          '${sf.role.label}${sf.roomNumber.isNotEmpty ? ' • ${sf.roomNumber}' : ''} • ${stats.attended}/${stats.conducted} lectures',
+                          superMode && stats.proxy > 0
+                              ? '${sf.role.label}${sf.roomNumber.isNotEmpty ? ' • ${sf.roomNumber}' : ''} • ${stats.attended}/${stats.conducted} (${stats.proxy} proxy)'
+                              : '${sf.role.label}${sf.roomNumber.isNotEmpty ? ' • ${sf.roomNumber}' : ''} • ${stats.attended}/${stats.conducted} lectures',
                           style: TextStyle(
                             fontSize: 12,
                             color: sb.mutedTextColor,
@@ -621,6 +684,18 @@ class _FacultyBreakdownCard extends StatelessWidget {
                     ),
                     icon: const Icon(Icons.check_rounded),
                   ),
+                  if (superMode && onMarkProxy != null) ...[
+                    const SizedBox(width: 4),
+                    IconButton.filledTonal(
+                      tooltip: 'Mark Proxy',
+                      onPressed: onMarkProxy,
+                      style: IconButton.styleFrom(
+                        backgroundColor: sb.proxyBgColor,
+                        foregroundColor: sb.proxyColor,
+                      ),
+                      icon: const Icon(Icons.how_to_reg_rounded),
+                    ),
+                  ],
                   const SizedBox(width: 4),
                   IconButton.filledTonal(
                     onPressed: onMarkAbsent,

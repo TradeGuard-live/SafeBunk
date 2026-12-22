@@ -209,6 +209,15 @@ class _SubjectsScreenState extends State<SubjectsScreen> {
                       summary.subject,
                       AttendanceStatus.absent,
                     ),
+                    superMode: store.superModeEnabled,
+                    onMarkProxy: store.superModeEnabled
+                        ? () => QuickMarkSubjectHelper.markWithFacultyPicker(
+                              context,
+                              store,
+                              summary.subject,
+                              AttendanceStatus.proxy,
+                            )
+                        : null,
                   ),
                 ),
               ),

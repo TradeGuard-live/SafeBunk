@@ -25,6 +25,8 @@ class LectureWithDetails {
 
   AttendanceStatus get status => attendance?.status ?? AttendanceStatus.pending;
 
+  String get proxyBy => attendance?.proxyBy ?? '';
+
   String get displaySubjectName =>
       subject?.name ??
       (lecture.subjectNameSnapshot.isNotEmpty
@@ -771,6 +773,7 @@ class SafeBunkRepository {
     String roomNumber = '',
     String topic = '',
     AttendanceStatus initialStatus = AttendanceStatus.pending,
+    String proxyBy = '',
     bool isRescheduled = false,
   }) async {
     final db = await _db;
@@ -829,6 +832,8 @@ class SafeBunkRepository {
           lectureId: created.id,
           status: initialStatus,
           markedAt: now,
+          proxyBy:
+              initialStatus == AttendanceStatus.proxy ? proxyBy.trim() : '',
           updatedAt: now,
         ).toMap(),
       );
@@ -890,9 +895,12 @@ class SafeBunkRepository {
     required String lectureId,
     required AttendanceStatus status,
     String remarks = '',
+    String proxyBy = '',
   }) async {
     final db = await _db;
     final now = DateTime.now();
+    final resolvedProxyBy =
+        status == AttendanceStatus.proxy ? proxyBy.trim() : '';
     final existing = await db.query(
       'attendance',
       where: 'lecture_id = ?',
@@ -904,6 +912,7 @@ class SafeBunkRepository {
         status: status,
         markedAt: now,
         remarks: remarks,
+        proxyBy: resolvedProxyBy,
         updatedAt: now,
       );
       await db.update(
@@ -921,6 +930,7 @@ class SafeBunkRepository {
       status: status,
       markedAt: now,
       remarks: remarks,
+      proxyBy: resolvedProxyBy,
       updatedAt: now,
     );
     await db.insert(
@@ -933,10 +943,13 @@ class SafeBunkRepository {
 
   Future<void> markBulkAttendance(
     List<String> lectureIds,
-    AttendanceStatus status,
-  ) async {
+    AttendanceStatus status, {
+    String proxyBy = '',
+  }) async {
     final db = await _db;
     final now = DateTime.now();
+    final resolvedProxyBy =
+        status == AttendanceStatus.proxy ? proxyBy.trim() : '';
     await db.transaction((txn) async {
       for (final lectureId in lectureIds) {
         final existing = await txn.query(
@@ -950,6 +963,7 @@ class SafeBunkRepository {
             'attendance',
             {
               'status': status.value,
+              'proxy_by': resolvedProxyBy,
               'marked_at': now.toIso8601String(),
               'updated_at': now.toIso8601String(),
             },
@@ -964,6 +978,7 @@ class SafeBunkRepository {
               lectureId: lectureId,
               status: status,
               markedAt: now,
+              proxyBy: resolvedProxyBy,
               updatedAt: now,
             ).toMap(),
           );
@@ -979,6 +994,7 @@ class SafeBunkRepository {
     required String subjectId,
     String? subjectFacultyId,
     required AttendanceStatus status,
+    String proxyBy = '',
     String? dateKey,
   }) async {
     final targetDate = dateKey ?? TimeUtils.formatDateKey(DateTime.now());
@@ -1004,7 +1020,11 @@ class SafeBunkRepository {
             ? AttendanceStatus.fromString(attRows.first['status'] as String?)
             : AttendanceStatus.pending;
         if (currentStatus == AttendanceStatus.pending) {
-          await markAttendance(lectureId: lec.id, status: status);
+          await markAttendance(
+            lectureId: lec.id,
+            status: status,
+            proxyBy: proxyBy,
+          );
           return lec;
         }
       }
@@ -1040,6 +1060,7 @@ class SafeBunkRepository {
       type: lectureType,
       roomNumber: roomNumber,
       initialStatus: status,
+      proxyBy: proxyBy,
     );
   }
 

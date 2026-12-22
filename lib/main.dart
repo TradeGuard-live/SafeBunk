@@ -42,7 +42,7 @@ Future<void> main() async {
   );
 }
 
-class SafeBunkApp extends StatelessWidget {
+class SafeBunkApp extends StatefulWidget {
   final ThemeProvider themeProvider;
   final SafeBunkStore store;
 
@@ -53,11 +53,39 @@ class SafeBunkApp extends StatelessWidget {
   });
 
   @override
+  State<SafeBunkApp> createState() => _SafeBunkAppState();
+}
+
+class _SafeBunkAppState extends State<SafeBunkApp> with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Auto-lock back to Normal Mode when the app is minimized/backgrounded.
+    // Do NOT lock on `inactive` so Android's biometric prompt dialog can appear.
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.detached) {
+      widget.store.lockSuperMode();
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
-        ChangeNotifierProvider.value(value: themeProvider),
-        ChangeNotifierProvider.value(value: store),
+        ChangeNotifierProvider.value(value: widget.themeProvider),
+        ChangeNotifierProvider.value(value: widget.store),
       ],
       child: Consumer<ThemeProvider>(
         builder: (context, tp, _) {

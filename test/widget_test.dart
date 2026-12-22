@@ -77,8 +77,6 @@ void main() {
     await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('Theme & Aesthetics'), 150);
-    await tester.ensureVisible(find.text('Theme & Aesthetics'));
-    await tester.pumpAndSettle();
     await tester.tap(find.text('Theme & Aesthetics'));
     await tester.pumpAndSettle();
 

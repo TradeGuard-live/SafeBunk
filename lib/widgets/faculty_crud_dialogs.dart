@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../models/enums.dart';
 import '../models/models.dart';
 import '../providers/safebunk_store.dart';
+import 'proxy_by_dialog.dart';
 
 class FacultyFormDialog {
   static Future<Faculty?> show(
@@ -517,15 +518,32 @@ class QuickMarkSubjectHelper {
         .toList();
 
     if (mappings.isEmpty) {
-      await store.quickMarkSubject(subject.id, status);
+      String proxyBy = '';
+      if (status == AttendanceStatus.proxy) {
+        final entered = await ProxyByDialog.show(context, store);
+        if (entered == null) return;
+        proxyBy = entered;
+      }
+      await store.quickMarkSubject(
+        subject.id,
+        status,
+        proxyBy: proxyBy,
+      );
       return;
     }
 
     if (mappings.length == 1) {
+      String proxyBy = '';
+      if (status == AttendanceStatus.proxy) {
+        final entered = await ProxyByDialog.show(context, store);
+        if (entered == null) return;
+        proxyBy = entered;
+      }
       await store.quickMarkSubject(
         subject.id,
         status,
         subjectFacultyId: mappings.first.id,
+        proxyBy: proxyBy,
       );
       return;
     }
@@ -637,10 +655,17 @@ class QuickMarkSubjectHelper {
     );
 
     if (pickedId == null) return;
+    String proxyBy = '';
+    if (status == AttendanceStatus.proxy && context.mounted) {
+      final entered = await ProxyByDialog.show(context, store);
+      if (entered == null) return;
+      proxyBy = entered;
+    }
     await store.quickMarkSubject(
       subject.id,
       status,
       subjectFacultyId: pickedId == '__general__' ? null : pickedId,
+      proxyBy: proxyBy,
     );
   }
 }

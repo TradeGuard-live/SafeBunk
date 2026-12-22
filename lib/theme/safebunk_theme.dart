@@ -11,6 +11,8 @@ class SafeBunkThemeExtension extends ThemeExtension<SafeBunkThemeExtension> {
   final Color belowBgColor;
   final Color neutralColor;
   final Color neutralBgColor;
+  final Color proxyColor;
+  final Color proxyBgColor;
   final Color cardBorderColor;
   final Color mutedTextColor;
   final Color heroGradientStart;
@@ -26,6 +28,8 @@ class SafeBunkThemeExtension extends ThemeExtension<SafeBunkThemeExtension> {
     required this.belowBgColor,
     required this.neutralColor,
     required this.neutralBgColor,
+    required this.proxyColor,
+    required this.proxyBgColor,
     required this.cardBorderColor,
     required this.mutedTextColor,
     required this.heroGradientStart,
@@ -57,6 +61,8 @@ class SafeBunkThemeExtension extends ThemeExtension<SafeBunkThemeExtension> {
     Color? belowBgColor,
     Color? neutralColor,
     Color? neutralBgColor,
+    Color? proxyColor,
+    Color? proxyBgColor,
     Color? cardBorderColor,
     Color? mutedTextColor,
     Color? heroGradientStart,
@@ -72,6 +78,8 @@ class SafeBunkThemeExtension extends ThemeExtension<SafeBunkThemeExtension> {
       belowBgColor: belowBgColor ?? this.belowBgColor,
       neutralColor: neutralColor ?? this.neutralColor,
       neutralBgColor: neutralBgColor ?? this.neutralBgColor,
+      proxyColor: proxyColor ?? this.proxyColor,
+      proxyBgColor: proxyBgColor ?? this.proxyBgColor,
       cardBorderColor: cardBorderColor ?? this.cardBorderColor,
       mutedTextColor: mutedTextColor ?? this.mutedTextColor,
       heroGradientStart: heroGradientStart ?? this.heroGradientStart,
@@ -96,6 +104,8 @@ class SafeBunkThemeExtension extends ThemeExtension<SafeBunkThemeExtension> {
       belowBgColor: Color.lerp(belowBgColor, other.belowBgColor, t)!,
       neutralColor: Color.lerp(neutralColor, other.neutralColor, t)!,
       neutralBgColor: Color.lerp(neutralBgColor, other.neutralBgColor, t)!,
+      proxyColor: Color.lerp(proxyColor, other.proxyColor, t)!,
+      proxyBgColor: Color.lerp(proxyBgColor, other.proxyBgColor, t)!,
       cardBorderColor: Color.lerp(cardBorderColor, other.cardBorderColor, t)!,
       mutedTextColor: Color.lerp(mutedTextColor, other.mutedTextColor, t)!,
       heroGradientStart:
@@ -360,6 +370,9 @@ class SafeBunkThemes {
       neutralColor: isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB),
       neutralBgColor:
           isDark ? const Color(0xFF15294A) : const Color(0xFFDBEAFE),
+      proxyColor: isDark ? const Color(0xFFA78BFA) : const Color(0xFF7C3AED),
+      proxyBgColor:
+          isDark ? const Color(0xFF2E1E59) : const Color(0xFFEDE9FE),
       cardBorderColor: borderColor,
       mutedTextColor: mutedText,
       heroGradientStart: heroStart,

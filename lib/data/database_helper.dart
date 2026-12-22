@@ -3,7 +3,7 @@ import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
 class DatabaseHelper {
-  static const int currentSchemaVersion = 3;
+  static const int currentSchemaVersion = 4;
   static const String defaultDbName = 'safebunk.db';
 
   final DatabaseFactory? _customFactory;
@@ -49,6 +49,9 @@ class DatabaseHelper {
     if (version >= 3) {
       await _applyV3Migration(db);
     }
+    if (version >= 4) {
+      await _applyV4Migration(db);
+    }
   }
 
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
@@ -57,6 +60,9 @@ class DatabaseHelper {
     }
     if (oldVersion < 3 && newVersion >= 3) {
       await _applyV3Migration(db);
+    }
+    if (oldVersion < 4 && newVersion >= 4) {
+      await _applyV4Migration(db);
     }
   }
 
@@ -301,6 +307,17 @@ class DatabaseHelper {
     // subjects, faculties, timetables, lectures, and attendance records intact.
     await db.execute('DROP INDEX IF EXISTS idx_notes_subject');
     await db.execute('DROP TABLE IF EXISTS lecture_notes');
+  }
+
+  Future<void> _applyV4Migration(Database db) async {
+    // V4 adds proxy_by column to track who did a proxy lecture (shown only in Super Mode).
+    final cols = await db.rawQuery('PRAGMA table_info(attendance)');
+    final hasProxyBy = cols.any((c) => c['name'] == 'proxy_by');
+    if (!hasProxyBy) {
+      await db.execute(
+        "ALTER TABLE attendance ADD COLUMN proxy_by TEXT NOT NULL DEFAULT ''",
+      );
+    }
   }
 
   Future<void> close() async {

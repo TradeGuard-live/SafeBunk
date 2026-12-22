@@ -5,6 +5,7 @@ import '../providers/safebunk_store.dart';
 import '../services/pdf_export_service.dart';
 import '../theme/safebunk_theme.dart';
 import '../utils/time_utils.dart';
+import '../widgets/proxy_by_dialog.dart';
 import '../widgets/status_pill.dart';
 import '../widgets/what_if_simulator_sheet.dart';
 import 'attendance_calendar_screen.dart';
@@ -47,6 +48,12 @@ class InsightsScreen extends StatelessWidget {
                             overallStats: overall,
                             summaries: summaries,
                             streaks: streaks,
+                            includeProxy: store.superModeEnabled,
+                            proxyByPerson: store.superModeEnabled
+                                ? store.proxyHelperSummaries
+                                    .map((p) => MapEntry(p.name, p.count))
+                                    .toList()
+                                : const [],
                           ),
                         ),
                       ),
@@ -123,6 +130,15 @@ class InsightsScreen extends StatelessWidget {
                         color: sb.safeColor,
                         bg: sb.safeBgColor,
                       ),
+                      if (store.superModeEnabled) ...[
+                        const SizedBox(width: 8),
+                        _KpiBox(
+                          label: 'Proxy',
+                          value: '${overall.proxy}',
+                          color: sb.proxyColor,
+                          bg: sb.proxyBgColor,
+                        ),
+                      ],
                       const SizedBox(width: 8),
                       _KpiBox(
                         label: 'Missed',
@@ -218,7 +234,11 @@ class InsightsScreen extends StatelessWidget {
                           cs.surfaceContainerHighest.withValues(alpha: 0.45);
                       if (daySum != null) {
                         if (daySum.conducted > 0) {
-                          if (daySum.ratio >= 0.99) {
+                          if (store.superModeEnabled &&
+                              daySum.proxy > 0 &&
+                              daySum.absent == 0) {
+                            cellColor = sb.proxyColor;
+                          } else if (daySum.ratio >= 0.99) {
                             cellColor = sb.safeColor;
                           } else if (daySum.ratio >= 0.5) {
                             cellColor = sb.approachingColor;
@@ -232,7 +252,9 @@ class InsightsScreen extends StatelessWidget {
                       return Tooltip(
                         message: daySum == null
                             ? '${TimeUtils.formatShortDate(key)}: No classes'
-                            : '${TimeUtils.formatShortDate(key)}: ${daySum.present}P / ${daySum.absent}A',
+                            : (store.superModeEnabled && daySum.proxy > 0
+                                ? '${TimeUtils.formatShortDate(key)}: ${daySum.present}P (${daySum.proxy} Pr) / ${daySum.absent}A'
+                                : '${TimeUtils.formatShortDate(key)}: ${daySum.present}P / ${daySum.absent}A'),
                         child: Container(
                           decoration: BoxDecoration(
                             color: cellColor,
@@ -260,6 +282,82 @@ class InsightsScreen extends StatelessWidget {
           ),
 
           const SizedBox(height: 20),
+
+          if (store.superModeEnabled) ...[
+            Text(
+              'Proxies By Person',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 8),
+            if (store.proxyHelperSummaries.isEmpty)
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Text(
+                    'No proxy lectures recorded yet.',
+                    style: TextStyle(color: sb.mutedTextColor),
+                  ),
+                ),
+              )
+            else
+              Card(
+                child: Column(
+                  children: [
+                    for (int i = 0; i < store.proxyHelperSummaries.length; i++) ...[
+                      if (i > 0) const Divider(height: 1),
+                      Builder(
+                        builder: (_) {
+                          final helper = store.proxyHelperSummaries[i];
+                          return ListTile(
+                            leading: CircleAvatar(
+                              backgroundColor: sb.proxyBgColor,
+                              child: Icon(
+                                Icons.how_to_reg_rounded,
+                                color: sb.proxyColor,
+                                size: 19,
+                              ),
+                            ),
+                            title: Text(
+                              helper.name,
+                              style: const TextStyle(fontWeight: FontWeight.w700),
+                            ),
+                            subtitle: Text(
+                              'Tap to view ${helper.count} covered lecture${helper.count == 1 ? '' : 's'}',
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: sb.mutedTextColor,
+                              ),
+                            ),
+                            trailing: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 5,
+                              ),
+                              decoration: BoxDecoration(
+                                color: sb.proxyBgColor,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Text(
+                                '${helper.count}',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  color: sb.proxyColor,
+                                ),
+                              ),
+                            ),
+                            onTap: () => ProxyByDialog.showHelperLecturesSheet(
+                              context,
+                              helper,
+                            ),
+                          );
+                        },
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            const SizedBox(height: 20),
+          ],
 
           Text(
             'Subject, Faculty & Lab Breakdown',
@@ -331,7 +429,9 @@ class InsightsScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        '${st.attended}/${st.conducted} • Target ${st.targetPercentage.toStringAsFixed(0)}% • ${st.summaryMessage}',
+                        store.superModeEnabled && st.proxy > 0
+                            ? '${st.attended}/${st.conducted} (${st.proxy} proxy) • Target ${st.targetPercentage.toStringAsFixed(0)}% • ${st.summaryMessage}'
+                            : '${st.attended}/${st.conducted} • Target ${st.targetPercentage.toStringAsFixed(0)}% • ${st.summaryMessage}',
                         style: TextStyle(
                           fontSize: 12,
                           color: sb.mutedTextColor,
@@ -353,6 +453,7 @@ class InsightsScreen extends StatelessWidget {
                           (tb) => _MiniBreakdownRow(
                             name: tb.displayName,
                             stats: tb.stats,
+                            superMode: store.superModeEnabled,
                           ),
                         ),
                       ],
@@ -371,6 +472,7 @@ class InsightsScreen extends StatelessWidget {
                           (lb) => _MiniBreakdownRow(
                             name: lb.displayName,
                             stats: lb.stats,
+                            superMode: store.superModeEnabled,
                           ),
                         ),
                       ],
@@ -435,13 +537,21 @@ class _KpiBox extends StatelessWidget {
 class _MiniBreakdownRow extends StatelessWidget {
   final String name;
   final dynamic stats;
+  final bool superMode;
 
-  const _MiniBreakdownRow({required this.name, required this.stats});
+  const _MiniBreakdownRow({
+    required this.name,
+    required this.stats,
+    this.superMode = false,
+  });
 
   @override
   Widget build(BuildContext context) {
     final sb = context.sbTheme;
     final col = sb.colorForHealth(stats.healthStatus);
+    final proxySuffix = superMode && (stats.proxy as int) > 0
+        ? ' • ${stats.proxy} Pr'
+        : '';
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 3),
       child: Row(
@@ -453,7 +563,7 @@ class _MiniBreakdownRow extends StatelessWidget {
             ),
           ),
           Text(
-            '${stats.attended}/${stats.conducted} (${stats.conducted == 0 ? '—' : '${stats.percentage.toStringAsFixed(0)}%'})',
+            '${stats.attended}/${stats.conducted} (${stats.conducted == 0 ? '—' : '${stats.percentage.toStringAsFixed(0)}%'}$proxySuffix)',
             style: TextStyle(
               fontSize: 12.5,
               fontWeight: FontWeight.w800,

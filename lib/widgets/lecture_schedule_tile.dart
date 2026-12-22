@@ -12,6 +12,7 @@ class LectureScheduleTile extends StatelessWidget {
   final bool isUpcoming;
   final bool isSelected;
   final bool selectionMode;
+  final bool superMode;
   final ValueChanged<AttendanceStatus> onStatusSelected;
   final VoidCallback onTap;
   final VoidCallback? onToggleSelect;
@@ -23,6 +24,7 @@ class LectureScheduleTile extends StatelessWidget {
     this.isUpcoming = false,
     this.isSelected = false,
     this.selectionMode = false,
+    this.superMode = false,
     required this.onStatusSelected,
     required this.onTap,
     this.onToggleSelect,
@@ -110,10 +112,23 @@ class LectureScheduleTile extends StatelessWidget {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          '${item.displayFacultyName} • Lecture #${lec.lectureNumber}',
+                          superMode &&
+                                  item.status == AttendanceStatus.proxy &&
+                                  item.proxyBy.isNotEmpty
+                              ? '${item.displayFacultyName} • Lecture #${lec.lectureNumber} • Proxy by ${item.proxyBy}'
+                              : '${item.displayFacultyName} • Lecture #${lec.lectureNumber}',
                           style: TextStyle(
                             fontSize: 12,
-                            color: sb.mutedTextColor,
+                            color: superMode &&
+                                    item.status == AttendanceStatus.proxy &&
+                                    item.proxyBy.isNotEmpty
+                                ? sb.proxyColor
+                                : sb.mutedTextColor,
+                            fontWeight: superMode &&
+                                    item.status == AttendanceStatus.proxy &&
+                                    item.proxyBy.isNotEmpty
+                                ? FontWeight.w600
+                                : FontWeight.normal,
                           ),
                         ),
                       ],
@@ -124,16 +139,32 @@ class LectureScheduleTile extends StatelessWidget {
               const SizedBox(height: 11),
               Row(
                 children: [
-                  StatusBadge.fromAttendanceStatus(context, item.status),
+                  StatusBadge.fromAttendanceStatus(
+                    context,
+                    item.status,
+                    superMode: superMode,
+                  ),
                   const Spacer(),
                   _QuickStatusBtn(
                     label: 'P',
                     tooltip: 'Present',
-                    active: item.status == AttendanceStatus.present,
+                    active: item.status.displayStatus(superMode: superMode) ==
+                        AttendanceStatus.present,
                     activeColor: sb.safeColor,
                     activeBg: sb.safeBgColor,
                     onTap: () => onStatusSelected(AttendanceStatus.present),
                   ),
+                  if (superMode) ...[
+                    const SizedBox(width: 6),
+                    _QuickStatusBtn(
+                      label: 'Pr',
+                      tooltip: 'Proxy',
+                      active: item.status == AttendanceStatus.proxy,
+                      activeColor: sb.proxyColor,
+                      activeBg: sb.proxyBgColor,
+                      onTap: () => onStatusSelected(AttendanceStatus.proxy),
+                    ),
+                  ],
                   const SizedBox(width: 6),
                   _QuickStatusBtn(
                     label: 'A',

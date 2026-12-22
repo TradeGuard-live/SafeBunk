@@ -686,6 +686,7 @@ class AttendanceRecord {
   final AttendanceStatus status;
   final DateTime markedAt;
   final String remarks;
+  final String proxyBy;
   final DateTime updatedAt;
 
   const AttendanceRecord({
@@ -694,6 +695,7 @@ class AttendanceRecord {
     required this.status,
     required this.markedAt,
     this.remarks = '',
+    this.proxyBy = '',
     required this.updatedAt,
   });
 
@@ -703,6 +705,7 @@ class AttendanceRecord {
     AttendanceStatus? status,
     DateTime? markedAt,
     String? remarks,
+    String? proxyBy,
     DateTime? updatedAt,
   }) {
     return AttendanceRecord(
@@ -711,6 +714,7 @@ class AttendanceRecord {
       status: status ?? this.status,
       markedAt: markedAt ?? this.markedAt,
       remarks: remarks ?? this.remarks,
+      proxyBy: proxyBy ?? this.proxyBy,
       updatedAt: updatedAt ?? this.updatedAt,
     );
   }
@@ -721,6 +725,7 @@ class AttendanceRecord {
         'status': status.value,
         'marked_at': markedAt.toIso8601String(),
         'remarks': remarks,
+        'proxy_by': proxyBy,
         'updated_at': updatedAt.toIso8601String(),
       };
 
@@ -731,6 +736,7 @@ class AttendanceRecord {
         status: AttendanceStatus.fromString(map['status'] as String?),
         markedAt: DateTime.parse(map['marked_at'] as String),
         remarks: (map['remarks'] as String?) ?? '',
+        proxyBy: (map['proxy_by'] as String?) ?? '',
         updatedAt: DateTime.parse(map['updated_at'] as String),
       );
 }

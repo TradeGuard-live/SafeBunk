@@ -9,6 +9,8 @@ class SubjectAttendanceCard extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback onMarkPresent;
   final VoidCallback onMarkAbsent;
+  final bool superMode;
+  final VoidCallback? onMarkProxy;
 
   const SubjectAttendanceCard({
     super.key,
@@ -16,6 +18,8 @@ class SubjectAttendanceCard extends StatelessWidget {
     required this.onTap,
     required this.onMarkPresent,
     required this.onMarkAbsent,
+    this.superMode = false,
+    this.onMarkProxy,
   });
 
   @override
@@ -94,7 +98,9 @@ class SubjectAttendanceCard extends StatelessWidget {
               Row(
                 children: [
                   Text(
-                    '${stats.attended} / ${stats.conducted} lectures',
+                    superMode && stats.proxy > 0
+                        ? '${stats.attended} / ${stats.conducted} (${stats.proxy} proxy)'
+                        : '${stats.attended} / ${stats.conducted} lectures',
                     style: TextStyle(
                       fontSize: 12.5,
                       color: sb.mutedTextColor,
@@ -140,29 +146,65 @@ class SubjectAttendanceCard extends StatelessWidget {
                       style: FilledButton.styleFrom(
                         backgroundColor: sb.safeBgColor,
                         foregroundColor: sb.safeColor,
-                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 10,
+                        ),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
                       ),
-                      icon: const Icon(Icons.check_rounded, size: 18),
-                      label: const Text('Present'),
+                      icon: const Icon(Icons.check_rounded, size: 16),
+                      label: const FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text('Present'),
+                      ),
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  if (superMode && onMarkProxy != null) ...[
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: FilledButton.tonalIcon(
+                        onPressed: onMarkProxy,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: sb.proxyBgColor,
+                          foregroundColor: sb.proxyColor,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 10,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        icon: const Icon(Icons.how_to_reg_rounded, size: 16),
+                        label: const FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text('Proxy'),
+                        ),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(width: 8),
                   Expanded(
                     child: FilledButton.tonalIcon(
                       onPressed: onMarkAbsent,
                       style: FilledButton.styleFrom(
                         backgroundColor: sb.belowBgColor,
                         foregroundColor: sb.belowColor,
-                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 10,
+                        ),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
                         ),
                       ),
-                      icon: const Icon(Icons.close_rounded, size: 18),
-                      label: const Text('Absent'),
+                      icon: const Icon(Icons.close_rounded, size: 16),
+                      label: const FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text('Absent'),
+                      ),
                     ),
                   ),
                 ],
